@@ -8,10 +8,9 @@
     sheet.style.fontSize = Math.max(14, Math.min(small ? 32 : 60, Math.floor(H / Math.max(n, 3) * .95))) + 'px';
     sheet.textContent = t; sheet.classList.remove('flip'); void sheet.offsetWidth; sheet.classList.add('flip');
   }
-  function maru(lv, score) {
-    return '<svg class="maru" viewBox="0 0 180 180" role="img" aria-label="三重丸判定 ' + lv + '重丸、三重度' + score + '"><circle cx="90" cy="90" r="38"/><circle cx="90" cy="90" r="59" class="' + (lv < 2 ? 'off' : '') + '"/><circle cx="90" cy="90" r="81" class="' + (lv < 3 ? 'off' : '') + '"/><text x="90" y="99">' + score + '</text></svg>';
-  }
-  var RULE = { 1: '一重丸。直接のゆかりは見つからず、こじつけました。', 2: '二重丸。人や仕事を通じて、三重とつながっています。', 3: '三重丸。文句なしの三重です。' };
+  function sama(n) { return /様$/.test(n) ? n : n + '様'; }
+  var LV = { 1: '一重丸', 2: '二重丸', 3: '三重丸' };
+  var RULE = { 1: '直接のゆかりは見つからなかったので、こじつけました。', 2: '人や仕事を通じて、三重とつながっています。', 3: '文句なしの三重です。' };
   var NUM = ['', '一枚目', '二枚目', '三枚目', '四枚目', '五枚目', '六枚目', '七枚目', '八枚目', '九枚目', '十枚目'];
   function quote(r) { return r.quote ? '<blockquote>' + h(r.quote) + '<cite>Wikipedia「<a href="' + OINAI.wiki(r.src) + '" target="_blank" rel="noopener">' + h(r.src) + '</a>」より</cite></blockquote>' : ''; }
   function setUrl(q) { try { history.replaceState(null, '', q ? '?q=' + encodeURIComponent(q) : location.pathname); } catch (e) {} }
@@ -22,29 +21,41 @@
     ['azuki', 'beef', 'furusato', 'udon', 'guide', 'baby'].forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
     $('#goods').innerHTML = keys.slice(0, 4).map(function (k) {
       var g = GOODS[k];
-      return '<li><h3>' + h(g.n) + '</h3><p class="by">' + h(g.by) + '</p><p>' + h(g.s) + '</p><div class="shops">' + shopLinks(g.kw).map(function (s) { return '<a href="' + h(s[1]) + '" target="_blank" rel="noopener sponsored nofollow" data-t="ad/' + k + '/' + s[0] + '">' + s[0] + '</a>'; }).join('') + '</div></li>';
+      return '<li>' + ART.icon(k) + '<h3>' + h(g.n) + '</h3><p class="by">' + h(g.by) + '</p><p>' + h(g.s) + '</p><div class="shops">' + shopLinks(g.kw).map(function (s) { return '<a href="' + h(s[1]) + '" target="_blank" rel="noopener sponsored nofollow" data-t="ad/' + k + '/' + s[0] + '">' + s[0] + '</a>'; }).join('') + '</div></li>';
     }).join('');
   }
+  /* 大きく見せる一枚 */
+  function fit(t) { var n = Array.from(t).length; return n > 16 ? 's' : n > 9 ? 'm' : 'l'; }
+  function panel(o, i) {
+    var r = o.reasons[i], big;
+    if (r.who) big = '<div class="route"><p class="nm ' + fit(sama(o.name)) + '">' + h(sama(o.name)) + '</p><p class="rel"><span>' + h(r.who.rel) + '</span></p><p class="nm ' + fit(sama(r.who.name)) + '">' + h(sama(r.who.name)) + '</p></div><h3 class="don ' + fit(r.who.fact) + '">' + h(r.who.fact) + '！</h3>';
+    else if (r.big) big = '<p class="triple" aria-hidden="true">' + h(o.name) + '</p><h3 class="don ' + fit(r.title) + '">' + h(r.title) + '</h3>';
+    else big = ART.icon(r.icon) + '<h3 class="don ' + fit(r.title) + '">' + h(r.title) + '！</h3>';
+    $('#panel').innerHTML = '<p class="tag">' + (NUM[i + 1] || (i + 1) + '枚目') + '<b>' + h(r.kind) + '</b></p><div class="big">' + big + '</div>'
+      + '<div class="talk b">' + ART.boke() + '<p>' + h(r.body) + '</p></div><div class="talk t"><p>' + h(r.tsu || 'なんでやねん！') + '</p>' + ART.tsu() + '</div>' + quote(r)
+      + '<div class="next">' + (i + 1 < o.reasons.length ? '<button class="btn" id="nx">弱いわ！ 次！</button>' : '<button class="btn" id="nx">もうええわ！（最初に戻る）</button>') + '<span>' + (i + 1) + ' / ' + o.reasons.length + '</span></div>';
+    $('#panel').classList.remove('in'); void $('#panel').offsetWidth; $('#panel').classList.add('in');
+    $('#nx').onclick = function () { panel(o, (i + 1) % o.reasons.length); $('#panel').scrollIntoView({ block: 'start' }); $('#nx').focus({ preventScroll: true }); track('next'); };
+  }
   function show(o, alts) {
-    cur = o; mekuri(o.name);
-    var f = o.reasons[0], rest = o.reasons.slice(1, 10);
-    document.title = o.name + 'さん、三重にゆかりありますけど？｜三重おいないチェッカー';
-    R.innerHTML = '<div class="wrap"><div class="verdict">' + maru(o.lv, o.score) + '<div><p class="who">' + h(o.name) + ' の判定</p><p class="rank">' + h(o.rank) + '</p><p class="rule">三重度 ' + o.score + '。' + RULE[o.lv] + '</p></div></div>'
-      + '<div class="first"><p class="kind">一枚目　<b>' + h(f.kind) + '</b></p><h3>' + h(f.title) + '</h3><p>' + h(f.body) + '</p>' + quote(f) + '</div>'
+    o.reasons = o.reasons.slice(0, 10); cur = o; mekuri(o.name);
+    document.title = sama(o.name) + '、三重にゆかりありますけど？｜三重おいないチェッカー';
+    R.innerHTML = '<div class="wrap"><div class="verdict">' + ART.maru(o.lv) + '<div><p class="who">' + h(sama(o.name)) + '</p><p class="rank">' + h(o.rank) + '</p><p class="rule"><b>' + LV[o.lv] + '　三重度' + o.score + '</b>' + RULE[o.lv] + '</p></div></div>'
+      + '<div class="panel" id="panel"></div>'
       + '<div class="share"><button class="btn x" id="sx">Xで「おいない」する</button><button class="btn line" id="si">画像を保存</button><button class="btn line" id="sc">リンクをコピー</button></div>'
-      + (alts && alts.length ? '<p class="alts">別の人ですか？　' + alts.map(function (a) { return '<button data-title="' + h(a) + '">' + h(a) + '</button>'; }).join('') + '</p>' : '')
-      + '<h2 style="margin-top:34px">まだあります</h2><ol class="more">' + rest.map(function (r, i) { return '<li><p class="kind">' + (NUM[i + 2] || '') + '　<b>' + h(r.kind) + '</b></p><h3>' + h(r.title) + '</h3><p class="t">' + h(r.body) + '</p>' + quote(r) + '</li>'; }).join('') + '</ol>'
+      + (alts && alts.length ? '<p class="alts">別の方ですか？　' + alts.map(function (a) { return '<button data-title="' + h(a) + '">' + h(a) + '</button>'; }).join('') + '</p>' : '')
+      + '<h2 style="margin-top:40px">言い分、ぜんぶ</h2><ol class="more">' + o.reasons.map(function (r, i) { return '<li>' + ART.icon(r.icon) + '<div><p class="kind">' + NUM[i + 1] + '　<b>' + h(r.kind) + '</b></p><h3>' + h(r.title) + '</h3><p class="t">' + h(r.body) + '</p><p class="tk">「' + h(r.tsu || 'なんでやねん！') + '」</p></div></li>'; }).join('') + '</ol>'
       + '<p class="small" style="margin-top:18px">' + (o.manual ? '入力した内容は、この端末の中だけで使い、どこにも送っていません。' : '引用はWikipedia日本語版（CC BY-SA 4.0）から自動で抜き出したものです。記事の誤りや、同じ名前の別のものを拾うことがあります。気になったら引用元を確かめてください。') + '</p></div>';
-    goods(o.reasons);
+    panel(o, 0); goods(o.reasons);
     R.querySelectorAll('.alts button').forEach(function (b) { b.onclick = function () { run(b.dataset.title, true); }; });
     $('#sx').onclick = function () { track('share-x'); open('https://x.com/intent/post?text=' + encodeURIComponent(text(o)) + '&url=' + encodeURIComponent(link(o)), '_blank', 'noopener'); };
     $('#si').onclick = function () { track('share-img'); image(o); };
     $('#sc').onclick = function () { var b = this; navigator.clipboard.writeText(link(o)).then(function () { b.textContent = 'コピーしました'; }, function () { prompt('このリンクをコピーしてください', link(o)); }); };
   }
   function link(o) { return o.manual ? SITE : SITE + '?q=' + encodeURIComponent(o.title); }
-  function text(o) { return o.name + '、三重にゆかりありますけど？\n\n' + ['', '◯', '◎', '三重丸'][o.lv] + ' ' + o.rank + '（三重度' + o.score + '）\n理由：' + o.reasons[0].title + '\n\nおいない！ #三重おいないチェッカー'; }
+  function text(o) { var r = o.reasons[0]; return sama(o.name) + '、三重にゆかりありますけど？\n\n🦐「' + r.title + '！」\n🐮「' + (r.tsu || 'なんでやねん！') + '」\n\n判定：' + LV[o.lv] + '（' + o.rank + '）\n#三重おいないチェッカー'; }
 
-  function waiting(m) { R.innerHTML = '<div class="wrap wait" role="status"><svg class="maru" viewBox="0 0 180 180" aria-hidden="true"><circle cx="90" cy="90" r="30"/><circle cx="90" cy="90" r="55"/><circle cx="90" cy="90" r="80"/></svg><span>' + h(m) + '…</span></div>'; }
+  function waiting(m) { R.innerHTML = '<div class="wrap wait" role="status">' + ART.boke() + '<span>' + h(m) + '…</span></div>'; }
   function message(t, b, extra) { R.innerHTML = '<div class="wrap"><div class="note"><h2>' + h(t) + '</h2><p style="margin:0">' + h(b) + '</p>' + (extra || '') + '</div></div>'; }
   async function run(q, exact) {
     q = (q || '').trim().slice(0, 60); if (!q) { inp.focus(); return; }
@@ -54,7 +65,7 @@
       var t = q, alts = [];
       if (!exact) { var f = await OINAI.find(q); if (my !== seq) return; t = f.title; alts = f.alts; }
       if (!t) {
-        message(q + ' は、Wikipediaに見つかりませんでした', '見つからなくても、こじつけることはできます。下の欄に出身地や好きなものを入れてください。', (alts.length ? '<p class="alts" style="margin-top:12px">もしかして　' + alts.map(function (a) { return '<button data-title="' + h(a) + '">' + h(a) + '</button>'; }).join('') + '</p>' : '') + '<p style="margin:14px 0 0"><a class="btn" href="#self">手でこじつける</a></p>');
+        message(sama(q) + 'は、Wikipediaに見つかりませんでした', '見つからなくても、こじつけることはできます。下の欄に出身地や好きなものを入れてください。', (alts.length ? '<p class="alts" style="margin-top:12px">もしかして　' + alts.map(function (a) { return '<button data-title="' + h(a) + '">' + h(a) + '</button>'; }).join('') + '</p>' : '') + '<p style="margin:14px 0 0"><a class="btn" href="#self">手でこじつける</a></p>');
         R.querySelectorAll('.alts button').forEach(function (b) { b.onclick = function () { run(b.dataset.title, true); }; });
         self.name.value = q; return;
       }
@@ -70,24 +81,28 @@
   }
 
   /* シェア用の画像 */
+  function pic(s, w, ht) { return new Promise(function (ok) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = 'data:image/svg+xml,' + encodeURIComponent(s.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + ht + '" ')); }); }
   async function image(o) {
     var W = 1200, H = 630, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H;
     var D = '"Dela Gothic One",sans-serif', B = '"Zen Kaku Gothic New",sans-serif', F = '"Yuji Boku",serif', f = o.reasons[0];
-    try { await Promise.all([document.fonts.load('60px "Dela Gothic One"', o.rank + f.title), document.fonts.load('700 26px "Zen Kaku Gothic New"', f.body), document.fonts.load('60px "Yuji Boku"', o.name)]); } catch (e) {}
+    try { await Promise.all([document.fonts.load('60px "Dela Gothic One"', o.rank + f.title + '！'), document.fonts.load('700 26px "Zen Kaku Gothic New"', f.body), document.fonts.load('60px "Yuji Boku"', o.name)]); } catch (e) {}
     x.fillStyle = '#0a5a62'; x.fillRect(0, 0, W, H);
     for (var i = 0; i < W; i += 108) { x.fillStyle = '#d42c1c'; x.fillRect(i, 0, 36, 18); x.fillStyle = '#fff'; x.fillRect(i + 36, 0, 36, 18); }
     x.fillStyle = '#1d1512'; x.fillRect(56, 62, 248, 14); x.fillStyle = '#fff'; x.fillRect(72, 76, 216, 488); x.fillStyle = '#d42c1c'; x.fillRect(72, 554, 216, 10);
     var ch = Array.from(o.name), s = Math.min(96, Math.floor(430 / ch.length)); x.fillStyle = '#12262b'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = s + 'px ' + F;
     ch.forEach(function (k, j) { var y = 315 + (j - (ch.length - 1) / 2) * s; if (/[ー〜～()（）\-]/.test(k)) { x.save(); x.translate(180, y); x.rotate(Math.PI / 2); x.fillText(k, 0, 0); x.restore(); } else x.fillText(k, 180, y); });
-    x.fillStyle = '#fff'; x.beginPath(); x.arc(1050, 180, 106, 0, 7); x.fill();
-    [38, 62, 86].forEach(function (r, j) { x.beginPath(); x.arc(1050, 180, r, 0, 7); x.lineWidth = j < o.lv ? 9 : 2; x.strokeStyle = j < o.lv ? '#d42c1c' : '#b9c9c8'; x.stroke(); });
-    x.fillStyle = '#d42c1c'; x.font = '30px ' + D; x.fillText(o.score, 1050, 182);
-    x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.font = '700 28px ' + B; x.fillText('三重にゆかり、ありますけど？', 350, 116);
-    var z = 58; x.font = z + 'px ' + D; while (x.measureText(o.rank).width > 560 && z > 30) { z -= 2; x.font = z + 'px ' + D; } x.fillStyle = '#f4c430'; x.fillText(o.rank, 350, 196);
+    var pm = await pic(ART.maru(o.lv), 260, 260), pb = await pic(ART.boke(), 128, 160), pt = await pic(ART.tsu(), 133, 140);
+    x.fillStyle = '#f2f6f5'; x.beginPath(); x.arc(1040, 170, 138, 0, 7); x.fill(); if (pm) x.drawImage(pm, 910, 40, 260, 260);
+    x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.font = '700 28px ' + B; x.fillText(LV[o.lv] + '　三重度' + o.score, 350, 116);
+    var z = 58; x.font = z + 'px ' + D; while (x.measureText(o.rank).width > 530 && z > 30) { z -= 2; x.font = z + 'px ' + D; } x.fillStyle = '#f4c430'; x.fillText(o.rank, 350, 196);
     function lines(t, w, max) { var out = [], l = ''; Array.from(t).forEach(function (k) { if (x.measureText(l + k).width > w && !/[。、」）]/.test(k)) { out.push(l); l = k; } else l += k; }); out.push(l); if (out.length > max) { out = out.slice(0, max); out[max - 1] = out[max - 1].slice(0, -1) + '…'; } return out; }
-    x.fillStyle = '#fff'; x.font = '38px ' + D; var y = 330; lines(f.title, 780, 2).forEach(function (l) { x.fillText(l, 350, y); y += 54; });
-    x.font = '700 25px ' + B; y += 6; lines(f.body, 780, 3).forEach(function (l) { x.fillText(l, 350, y); y += 40; });
-    x.font = '700 21px ' + B; x.fillStyle = '#d5e6e4'; x.fillText('三重おいないチェッカー　doushimasho.github.io/mie-oinai', 350, 580);
+    x.fillStyle = '#fff'; var t1 = f.title + '！', fs = 60, ls; do { fs -= 2; x.font = fs + 'px ' + D; ls = lines(t1, 800, 9); } while (ls.length > 2 && fs > 34);
+    ls = ls.slice(0, 2); var y = ls.length > 1 ? 300 : 340; ls.forEach(function (l) { x.fillText(l, 350, y); y += fs * 1.35; });
+    function bal(t, bx, by, bw, bh, c, right) { x.fillStyle = c; x.beginPath(); x.roundRect(bx, by, bw, bh, 14); x.fill(); x.beginPath(); if (right) { x.moveTo(bx + bw, by + 30); x.lineTo(bx + bw + 20, by + 44); x.lineTo(bx + bw, by + 56); } else { x.moveTo(bx, by + 30); x.lineTo(bx - 20, by + 44); x.lineTo(bx, by + 56); } x.fill(); }
+    if (pb) x.drawImage(pb, 338, 404, 120, 150); bal('', 474, 418, 660, 0.1, 'rgba(0,0,0,0)');
+    bal('', 474, 408, 500, 92, '#fff'); x.fillStyle = '#12262b'; x.font = '700 21px ' + B; lines(f.body, 464, 3).forEach(function (l, k) { x.fillText(l, 492, 436 + k * 27); });
+    if (pt) x.drawImage(pt, 1040, 440, 133, 140); bal('', 560, 510, 460, 52, '#f4c430', true); x.fillStyle = '#12262b'; var tz = 24; do { tz--; x.font = '700 ' + tz + 'px ' + B; } while (x.measureText(f.tsu || '').width > 430 && tz > 13); x.fillText(f.tsu || 'なんでやねん！', 576, 545);
+    x.font = '700 21px ' + B; x.fillStyle = '#d5e6e4'; x.fillText('三重おいないチェッカー　doushimasho.github.io/mie-oinai', 350, 604);
     c.toBlob(function (b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '三重おいない_' + o.name.replace(/[\\/:*?"<>|]/g, '') + '.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); }, 'image/png');
   }
 

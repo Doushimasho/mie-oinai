@@ -13,6 +13,21 @@
   // 笑いにしてはいけない文は使わない
   var NG = /死去|亡くな|死亡|自殺|自死|遺体|事故|逮捕|起訴|容疑|有罪|懲役|不倫|離婚|破局|病気|闘病|がん|癌|暴行|被害|虐待|殺|戦死|空襲|震災|豪雨|訴訟|薬物|差別|交際|熱愛|出自|中絶|流産|一揆|処刑|自害|伊賀の乱|討ち取|仮設住宅/;
   var EXCLUDE = /死刑囚|刑死|殺人犯|犯罪者|受刑者|テロリスト|被害者|AV女優|AV監督|ポルノ|ストリッパー|獄死|ヤクザ|暴力団|脱獄|詐欺/;
+  NG = new RegExp(NG.source + '|元妻|前妻|元夫|絶縁|不仲|解散|脱退');
+  /* ツッコミ。種類ごとに用意し、名前から1つ選ぶ（同じ人なら毎回同じ） */
+  var TSU = {
+    born: ['なんの面白みもないわ！', '普通に出身やないか！こじつけさせろ！'], bornname: ['本人の話せえ！'], lived: ['それはもう県民や！'],
+    family: ['本人やのうて家族やないか！…いや、強いな。', '家族を巻き込むな！…でも強いな。'], school: ['青春を差し押さえるな！', '卒業したら帰してあげて！'],
+    lost: ['負けた思い出をほじくるな！', '嫌な思い出やろ、三重！'], versus: ['対戦相手を地元にするな！'], game: ['仕事で来とるだけや！', '汗まで回収するな！'],
+    loc: ['撮影が終わったら帰るわ！'], pr: ['それは仕事や！…仕事でも、おおきに！'], live: ['全国ツアーや！全県のもんや！', '47都道府県、みんな同じこと言うてるぞ！'],
+    tv: ['電波に戸籍はない！'], mention: ['一回出てきただけやろ！', '書いてあったらええんか！'],
+    friend: ['本人やのうて、その人の話やないか！', '人のゆかりを自分のもんにするな！'], second: ['人のゆかりを又貸しするな！', '遠い親戚みたいになっとるぞ！'],
+    name: ['漢字に県境はない！', '字ぃだけで判断するな！', 'その字、全国におるぞ！', '命名した人が聞いたらびっくりするわ！'], yomi: ['ひらがな拾うな！', '並べかえたら何でもありや！'],
+    birth: ['それはただの日付や！', '365日のうち何日あると思てんねん！'], pref: ['県をまたぐな！', '地図たたんで重ねたやろ！', 'そっちの県に謝れ！'],
+    word: ['連想ゲームやないねん！', '風が吹けば三重が儲かるんか！', '途中で一回乗り換えたやろ！', '半分は自分で言うただけや！'], count: ['数えとる時間がもったいない！', '電卓しまえ！'],
+    last: ['もう何も言うてへんのと同じや！', 'ほな全国民三重や！']
+  };
+  function pickT(k, seed) { var a = TSU[k] || TSU.word, h = 0; Array.from(seed + k).forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return a[h % a.length]; }
   var FAMILY = '(?:父|母|祖父|祖母|両親|曾祖|曽祖|先祖|妻|夫|兄|姉|弟|妹|叔父|叔母|伯父|伯母|いとこ|従兄|従姉|実家|家族|ルーツ)';
 
   function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -110,63 +125,66 @@
     return 'mention';
   }
   var KIND = {
-    born:    [3, 100, '出身', '三重の人です', 'とっかかりなど要りません。ようこそ、ではなく、おかえりなさい。'],
-    lived:   [3, 92, '暮らし', '三重で暮らしたことがある', '住んだ時点でもう三重の人です。住民票の期間は問いません。'],
-    family:  [2, 84, '家族', '家族が三重', '家族が三重なら、だいたい三重です。盆と正月は三重です。'],
-    school:  [2, 82, '学校', '三重の学校とつながりがある', '青春が三重に保管されています。'],
-    pr:      [2, 78, '大使・PR', '三重をPRしている側', '自分から来てくれました。'],
-    lost:    [2, 70, '勝負', '三重の強豪に敗れている', '負けた相手のことは一生忘れません。つまり、一生三重を忘れません。'],
-    versus:  [2, 64, '勝負', '三重のチームと戦っている', '同じグラウンドの土を踏んだら、もう地元の仲間です。'],
-    bornname:[2, 62, '記事の中', '記事に三重出身の人が出てくる', 'よく見てください。身近に、いました。'],
-    game:    [2, 60, '大会', '三重で勝負したことがある', '三重の空気を吸って戦った。汗は三重に染み込んでいます。'],
-    loc:     [2, 58, '作品', '作品が三重とつながっている', 'カメラが回った場所は、第二のふるさとです。'],
-    live:    [2, 56, 'ライブ', '三重でステージに立っている', '三重の人の拍手を浴びた人は、三重の人です。'],
-    tv:      [2, 52, '番組', '三重の番組・番組内の三重', '電波の上では住んでいます。'],
-    mention: [2, 44, '記事の中', '記事に三重が出てくる', '本人の記事に「三重」と書いてある。動かぬ証拠です。']
+    born:    [3, 100, '出身', '三重の人', 'とっかかりなど要りません。おかえりなさいませ。', 'home'],
+    lived:   [3, 92, '暮らし', '三重で暮らしていた', '住んだ時点でもう三重の人です。期間は問いません。昼寝でも可です。', 'home'],
+    family:  [2, 84, '家族', '家族が、三重', '家族が三重なら、だいたい三重です。盆と正月は三重です。', 'family'],
+    school:  [2, 82, '学校', '三重の学校に縁がある', '青春が三重に保管されています。引き取り期限はありません。', 'school'],
+    pr:      [2, 78, '大使', '三重をPRする側の人', '頼まれる前からそのつもりだった、という顔をしています。', 'flag'],
+    lost:    [2, 72, '勝負', '三重の強豪に負けている', '負けた相手のことは一生忘れません。つまり、一生三重を忘れません。', 'glove'],
+    versus:  [2, 64, '勝負', '三重のチームと戦っている', '同じグラウンドの土を踏んだら、もう地元の仲間です。', 'glove'],
+    bornname:[2, 50, '記事の中', '記事に三重出身の方がいる', 'よく見てください。身近に、いらっしゃいました。', 'memo'],
+    game:    [2, 60, '大会', '三重で勝負している', '三重の空気を吸って戦った。汗は三重に染み込んでいます。', 'trophy'],
+    loc:     [2, 58, '作品', '作品が三重とつながっている', 'カメラが回った場所は、第二のふるさとです。', 'film'],
+    live:    [2, 56, '舞台', '三重でステージに立っている', '三重の拍手を浴びた人は、三重の人です。耳から三重が入っています。', 'mic'],
+    tv:      [2, 50, '番組', '電波の上では三重', '電波の上では、もう三重に住んでいます。', 'tv'],
+    mention: [2, 44, '記事の中', '記事に三重が出てくる', 'ご本人の記事に「三重」と書いてある。動かぬ証拠です。', 'memo']
   };
 
-  function relation(s) {
-    var m = s.match(/相方|コンビ|トリオ|同期|親友|仲が良|仲の良|親交|友人|師匠|弟子|兄弟子|先輩|後輩|共演|対談|恩師|監督|チームメイト|同級生|ライバル|対戦|メンバー|デュエット|プロデュース|提供|作詞|作曲|カバー|主演|司会/);
-    return m ? m[0].replace('仲が良', '仲よし').replace('仲の良', '仲よし') : '';
+  /* 他の人をネタにするのは、強いつながりが文に書いてあるときだけ。
+     名前のすぐ近くに「相方」「妻」「師匠」などがあるかを見る。無ければ使わない。 */
+  var REL = [['相方', /相方/], ['妻', /(?<![一-龠])妻(?!子)/], ['夫', /(?<![一-龠])夫(?![婦人一-龠])/], ['師匠', /師匠|師事/], ['弟子', /弟子/], ['きょうだい', /兄弟(?!船)|姉妹/], ['兄', /(?:実|義|(?<![一-龠]))兄(?![一-龠])/], ['姉', /(?:実|義|(?<![一-龠]))姉(?![一-龠])/], ['弟', /(?:実|義|(?<![一-龠]))弟(?![一-龠])/], ['妹', /(?:実|義|(?<![一-龠]))妹(?![一-龠])/], ['親友', /親友|盟友|大親友/], ['幼なじみ', /幼なじみ|幼馴染/], ['恩師', /恩師/], ['仲よし', /仲が良|仲の良|仲良|親交が深|親交があ|プライベートでも/], ['同級生', /同級生/], ['同期', /同期(?!間)/], ['コンビ', /コンビ(?!ニ|ネ)/], ['ユニット仲間', /ユニット|デュエット|バンド/], ['メンバー', /メンバー/], ['W主演', /W主演|ダブル主演/]];
+  var RPT = { '相方': 95, '妻': 95, '夫': 95, 'きょうだい': 90, '兄': 90, '姉': 90, '弟': 90, '妹': 90, '師匠': 84, '弟子': 82, 'コンビ': 88, '親友': 82, '幼なじみ': 82, '恩師': 78, '仲よし': 76, '同級生': 72, 'メンバー': 74, 'ユニット仲間': 70, '同期': 66, 'W主演': 68 };
+  function strong(s, n) {
+    var t = s.replace(/[『「][^』」]*[』」]/g, function (m) { return m.indexOf(n) >= 0 ? m : '＿'; }), i = t.indexOf(n);
+    if (i < 0) return '';
+    var near = t.slice(Math.max(0, i - 13), i) + '◇' + t.slice(i + n.length, i + n.length + 13);
+    // 句点や「、」をまたいだ遠い言葉は関係ないとみなす
+    var L = near.split('◇')[0].split('。').pop(), Rr = near.split('◇')[1].split('。')[0], w = L + '◇' + Rr;
+    var hit = REL.find(function (r) { return r[1].test(w); });
+    return hit ? hit[0] : '';
   }
-
-  /* 三重出身の知り合い */
-  function friendReasons(A, mie, people) {
-    var ss = A.ss, out = [];
-    mie.forEach(function (t) {
-      if (t === A.title) return;
-      var n = base(t), hit = ss.filter(function (x) { return x.s.indexOf(n) >= 0 && !NG.test(x.s); });
-      if (!hit.length || n.length < 2) return;
-      hit.sort(function (a, b) { return (relation(b.s) ? 1 : 0) - (relation(a.s) ? 1 : 0) || Math.abs(a.s.length - 60) - Math.abs(b.s.length - 60); });
-      var r = relation(hit[0].s), who = people && people[t];
-      out.push({ lv: 2, pt: (r ? 58 : 50) + Math.min(hit.length, 6), kind: '知り合い', title: (r ? r + 'に' : '記事に') + '三重出身の' + n + 'さん',
-        body: n + 'さんは三重県' + (who && who.c || '') + '出身。' + (hit.length > 2 ? '記事の中で' + hit.length + '回も名前が出てきます。もう身内でしょう。' : '知り合いの地元は、自分の地元みたいなものです。'),
-        quote: clip(hit[0].s, n), src: A.title, w: hit.length });
-    });
-    return out.sort(function (a, b) { return b.pt - a.pt; }).slice(0, 3);
+  function tie(A, n) {
+    var best = null, cnt = 0;
+    A.ss.forEach(function (x) { if (x.s.indexOf(n) < 0) return; cnt++; if (NG.test(x.s)) return; var r = strong(x.s, n); if (r && (!best || RPT[r] > RPT[best.rel])) best = { rel: r, s: x.s }; });
+    return best && { rel: best.rel, s: best.s, n: cnt };
   }
-  async function backReasons(A, list, skip) {
-    var out = [], me = base(A.title), c = list.filter(function (t) { return t !== A.title && skip.indexOf(t) < 0; }).slice(0, 5);
+  function friend(A, n, t, fact, back) {
+    var me = base(A.title), g = tie(back || A, back ? me : n); if (!g) return null;
+    // 相手側の記事で見つけた関係は、向きがある言葉だけ裏返す
+    var rel = back ? ({ '師匠': '弟子', '弟子': '師匠', '妻': 'パートナー', '夫': 'パートナー', '兄': 'きょうだい', '姉': 'きょうだい', '弟': 'きょうだい', '妹': 'きょうだい' }[g.rel] || g.rel) : g.rel;
+    return { lv: 2, pt: Math.min(83, Math.round(RPT[g.rel] * .84) + Math.min(3, g.n)), kind: '知り合い', icon: /パートナー|妻|夫|兄|姉|弟|妹|きょうだい/.test(rel) ? 'family' : 'friend',
+      who: { rel: rel, name: n, fact: fact }, title: rel + 'の' + n + '様が、' + fact,
+      body: me + '様の' + rel + 'は、' + n + '様。その' + n + '様が、' + fact + '。もう、ほぼご本人です。', tsu: pickT('friend', me + n), quote: clip(g.s, back ? me : n), src: back ? back.title : A.title };
+  }
+  function friendReasons(A, mie, idx) {
+    return mie.filter(function (t) { return t !== A.title && base(t).length > 1; }).map(function (t) { var p = idx[t]; return friend(A, base(t), t, '三重県' + (p && p.c || '') + '出身'); }).filter(Boolean).sort(function (a, b) { return b.pt - a.pt; }).slice(0, 3);
+  }
+  async function backReasons(A, list, skip, idx) {
+    var c = list.filter(function (t) { return t !== A.title && skip.indexOf(t) < 0; }).slice(0, 5);
     var got = await Promise.all(c.map(function (t) { return article(t).catch(function () { return null; }); }));
-    got.forEach(function (B) {
-      if (!B || EXCLUDE.test(B.cats.join('/'))) return;
-      var h = sentences(B.text).filter(function (x) { return x.s.indexOf(me) >= 0 && !NG.test(x.s); })[0];
-      if (!h) return;
-      var r = relation(h.s), n = base(B.title);
-      out.push({ lv: 2, pt: r ? 55 : 48, kind: '向こうから', title: '三重出身の' + n + 'さんの記事に登場', body: n + 'さん側の記事に、ちゃんと名前が載っています。三重のほうから寄ってきました。', quote: clip(h.s, me), src: B.title });
-    });
-    return out.sort(function (a, b) { return b.pt - a.pt; }).slice(0, 2);
+    return got.map(function (B) { if (!B || EXCLUDE.test(B.cats.join('/'))) return null; B.ss = sentences(B.text); var p = idx[B.title]; return friend(A, base(B.title), B.title, '三重県' + (p && p.c || '') + '出身', B); }).filter(Boolean).sort(function (a, b) { return b.pt - a.pt; }).slice(0, 2);
   }
-  /* よく一緒にいる人が三重にゆかり */
+  /* 相方・家族・師匠など近い人の記事を読み、その人の三重とのゆかりを借りる */
   async function secondReasons(A, ppl) {
-    var cnt = ppl.filter(function (t) { return t !== A.title && base(t).length >= 3; }).map(function (t) { return [t, A.text.split(base(t)).length - 1]; }).filter(function (x) { return x[1] >= 2; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6);
-    var got = await Promise.all(cnt.map(function (x) { return article(x[0]).catch(function () { return null; }); })), out = [];
+    var c = ppl.filter(function (t) { return t !== A.title && base(t).length >= 2; }).map(function (t) { return [t, tie(A, base(t))]; }).filter(function (x) { return x[1]; }).sort(function (a, b) { return RPT[b[1].rel] - RPT[a[1].rel]; }).slice(0, 5);
+    var got = await Promise.all(c.map(function (x) { return article(x[0]).catch(function () { return null; }); })), out = [], me = base(A.title);
     got.forEach(function (B, k) {
       if (!B || EXCLUDE.test(B.cats.join('/'))) return;
-      var best = sentences(B.text).filter(function (x) { return PLACE.test(x.s) && !NG.test(x.s); }).map(function (x) { return [x, KIND[classify(x.s, x.sec, x.i < 30)]]; }).sort(function (a, b) { return b[1][1] - a[1][1]; })[0];
+      var best = sentences(B.text).filter(function (x) { return PLACE.test(x.s) && !NG.test(x.s); }).map(function (x) { return [x, KIND[classify(x.s, x.sec, x.i < 30)]]; }).filter(function (x) { return x[1][1] >= 56; }).sort(function (a, b) { return b[1][1] - a[1][1]; })[0];
       if (!best) return;
-      var n = base(B.title);
-      out.push({ lv: 2, pt: 34 + Math.round(best[1][1] / 8), kind: 'よく一緒にいる人', title: 'よく名前が並ぶ' + n + 'さんが、三重とつながっている', body: '記事に' + cnt[k][1] + '回も出てくる' + n + 'さん。その' + n + 'さんの記事に、三重がありました。友だちの友だちは、三重です。', quote: clip(best[0].s, PLACE), src: B.title });
+      var n = base(B.title), r = c[k][1].rel;
+      out.push({ lv: 2, pt: Math.min(66, 28 + Math.round(best[1][1] / 3) + Math.round(RPT[r] / 12)), kind: '近い人から借りる', icon: 'friend', who: { rel: r, name: n, fact: best[1][3] }, title: r + 'の' + n + '様が、' + best[1][3],
+        body: me + '様ご本人ではなく、' + r + 'の' + n + '様のゆかりをお借りしました。返す予定はありません。', tsu: pickT('second', me + n), quote: clip(best[0].s, PLACE), src: B.title });
     });
     return out.sort(function (a, b) { return b.pt - a.pt; }).slice(0, 2);
   }
@@ -176,49 +194,57 @@
     var D = root.KOJI, out = [], name = info.name.replace(/\s/g, ''), text = info.text || '', chars = Array.from(name), used = 0;
     // 名前の漢字
     chars.map(function (c, i) { return D.KANJI[c] ? [c, D.KANJI[c], i] : null; }).filter(Boolean).filter(function (x, i, a) { return a.findIndex(function (y) { return y[0] === x[0]; }) === i; })
-      .sort(function (a, b) { return b[1][2] - a[1][2]; }).slice(0, 2).forEach(function (x) { used++; out.push({ lv: 1, pt: x[1][2], kind: '名前', title: x[1][0].charAt(0) === '「' && x[1][0].indexOf('隠れ') > 0 ? '名前の' + x[1][0] : '名前に' + x[1][0], body: x[1][1], mark: x[0] }); });
+      .sort(function (a, b) { return b[1][2] - a[1][2]; }).slice(0, 2).forEach(function (x) { used++; out.push({ lv: 1, pt: x[1][2], kind: '名前', title: x[1][0].charAt(0) === '「' && x[1][0].indexOf('隠れ') > 0 ? '名前の' + x[1][0] : '名前に' + x[1][0], body: x[1][1], mark: x[0], icon: 'brush', tsu: pickT('name', name + x[0]) }); });
     // 読みに「み」「え」
     var yomi = info.yomi || (/^[ぁ-んァ-ヶー・\s]+$/.test(name) ? name : ''), hira = yomi.replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 96); });
     if (hira) {
       var mi = hira.indexOf('み') >= 0, e = hira.indexOf('え') >= 0;
-      if (/みえ/.test(hira)) out.push({ lv: 1, pt: 40, kind: '読み', title: '名前にそのまま「みえ」がいる', body: '「' + yomi + '」。隠すつもりもないようです。', mark: 'みえ' });
-      else if (mi && e) out.push({ lv: 1, pt: 33, kind: '読み', title: '名前に「み」と「え」がそろっている', body: '「' + yomi + '」から二文字ひろうと「みえ」。並べかえは自由です。', mark: 'みえ' });
-      else if (mi) out.push({ lv: 1, pt: 17, kind: '読み', title: '名前に「み」がいる', body: '「' + yomi + '」。みえまで、あと一文字。', mark: 'み' });
-      else if (/つ/.test(hira)) out.push({ lv: 1, pt: 16, kind: '読み', title: '名前に「つ」がいる', body: '「' + yomi + '」。県庁所在地が丸ごと入っています。', mark: 'つ' });
+      if (/みえ/.test(hira)) out.push({ lv: 1, pt: 40, icon: 'talk', tsu: pickT('yomi', name), kind: '読み', title: '名前にそのまま「みえ」がいる', body: '「' + yomi + '」。隠すつもりもないようです。', mark: 'みえ' });
+      else if (mi && e) out.push({ lv: 1, pt: 33, icon: 'talk', tsu: pickT('yomi', name), kind: '読み', title: '名前に「み」と「え」がそろっている', body: '「' + yomi + '」から二文字ひろうと「みえ」。並べかえは自由です。', mark: 'みえ' });
+      else if (mi) out.push({ lv: 1, pt: 17, icon: 'talk', tsu: pickT('yomi', name), kind: '読み', title: '名前に「み」がいる', body: '「' + yomi + '」。みえまで、あと一文字。', mark: 'み' });
+      else if (/つ/.test(hira)) out.push({ lv: 1, pt: 16, icon: 'talk', tsu: pickT('yomi', name), kind: '読み', title: '名前に「つ」がいる', body: '「' + yomi + '」。県庁所在地が丸ごと入っています。', mark: 'つ' });
     }
     // 生年月日
     if (info.m && info.d) {
       var md = info.m + '月' + info.d + '日', sum = Array.from('' + (info.y || '') + info.m + info.d).reduce(function (a, b) { return a + +b; }, 0);
-      if (info.m === 4 && info.d === 18) out.push({ lv: 1, pt: 48, kind: '誕生日', title: '誕生日が三重県民の日', body: '4月18日は三重県民の日。県を挙げて祝われています。本人の知らないところで。' });
-      else if (info.m === 3 && info.d === 3) out.push({ lv: 1, pt: 38, kind: '誕生日', title: '誕生日が3月3日', body: '三が重なる日。これを三重と呼ばずに何と呼びますか。' });
-      else if (info.m === 3 || info.d === 3 || info.d === 13 || info.d === 23 || info.d >= 30) out.push({ lv: 1, pt: 23, kind: '誕生日', title: '誕生日に「3」がある', body: md + '生まれ。三です。重ねて言いますが、三です。これで三重です。', mark: '3' });
-      else if (sum % 3 === 0) out.push({ lv: 1, pt: 21, kind: '誕生日', title: '生年月日を全部足すと' + sum, body: (info.y ? info.y + '年' : '') + md + '。数字を一つずつ足すと' + sum + '、見事に3で割り切れます。割り切れた先が三重です。', mark: '' + sum });
+      if (info.m === 4 && info.d === 18) out.push({ lv: 1, pt: 48, icon: 'cake', tsu: pickT('birth', name), kind: '誕生日', title: '誕生日が三重県民の日', body: '4月18日は三重県民の日。県を挙げて祝われています。本人の知らないところで。' });
+      else if (info.m === 3 && info.d === 3) out.push({ lv: 1, pt: 38, icon: 'cake', tsu: pickT('birth', name), kind: '誕生日', title: '誕生日が3月3日', body: '三が重なる日。これを三重と呼ばずに何と呼びますか。' });
+      else if (info.m === 3 || info.d === 3 || info.d === 13 || info.d === 23 || info.d >= 30) out.push({ lv: 1, pt: 23, icon: 'cake', tsu: pickT('birth', name), kind: '誕生日', title: '誕生日に「3」がある', body: md + '生まれ。三です。重ねて言いますが、三です。これで三重です。', mark: '3' });
+      else if (sum % 3 === 0) out.push({ lv: 1, pt: 21, icon: 'cake', tsu: pickT('birth', name), kind: '誕生日', title: '生年月日を全部足すと' + sum, body: (info.y ? info.y + '年' : '') + md + '。数字を一つずつ足すと' + sum + '、見事に3で割り切れます。割り切れた先が三重です。', mark: '' + sum });
     }
     // 出身地
-    if (info.pref && D.PREF[info.pref]) out.push({ lv: 1, pt: D.PREF[info.pref][1], kind: '出身地', title: info.pref + 'は、だいたい三重', body: D.PREF[info.pref][0] });
-    // 同い年・同じ名字の三重県人
-    var P = root.MIE_PEOPLE || [];
-    if (info.sei && info.sei.length >= 2) {
-      var same = P.filter(function (p) { return p.t.indexOf(info.sei) === 0 && base(p.t) !== name && base(p.t).length > info.sei.length; }).slice(0, 2);
-      if (same.length) out.push({ lv: 1, pt: 31, kind: '名字', title: '三重にも「' + info.sei + '」さんがいる', body: same.map(function (p) { return base(p.t) + 'さん（三重県' + (p.c || '') + '出身）'; }).join('、') + '。名字が同じなら、さかのぼればどこかで親戚です。たぶん。', mark: info.sei });
-    }
-    if (info.y && !info.dead) {
-      var yo = P.filter(function (p) { return p.y === info.y && base(p.t) !== name; }).slice(0, 3);
-      if (yo.length) { var pick = yo[(info.d || name.length) % yo.length]; out.push({ lv: 1, pt: 27, kind: '同い年', title: '三重出身の' + base(pick.t) + 'さんと同い年', body: info.y + '年生まれどうし。県が違うだけで、ほぼ同級生です。' }); }
-    }
+    if (info.pref && D.PREF[info.pref]) out.push({ lv: 1, pt: D.PREF[info.pref][1], kind: '出身地', icon: 'map', tsu: pickT('pref', name), title: info.pref + 'は、だいたい三重', body: D.PREF[info.pref][0] });
+    // 好物・苦手
+    var food = null;
+    (info.ss || [{ s: text }]).some(function (z) {
+      if (NG.test(z.s)) return false;
+      var like = !info.ss || /好物|好きな(?:食|料理|飲|お酒|スイ|おやつ|お菓子|もの)|(?:食べ|飲む)[^。]{0,8}好き|に目がない|大好き|愛飲|愛食/.test(z.s), hate = info.ss && /嫌いな食|苦手な食|食べられない|食べることができない/.test(z.s) && !like;
+      if (!like && !hate) return false;
+      var fd = D.FOODS.filter(function (q) { return q[0].test(z.s); }).sort(function (p, q) { return q[5] - p[5]; })[0];
+      if (!fd) return false;
+      food = fd;
+      out.push(hate ? { lv: 1, pt: 36, kind: '苦手', icon: fd[4], title: fd[1].replace('好物が', '') + 'が苦手', body: '避けているということは、意識しているということ。三重を意識しすぎです。', tsu: '好きの反対をこっちに寄せるな！', quote: clip(z.s, fd[0], 70), src: info.title, good: fd[4] }
+        : { lv: fd[5] > 80 ? 2 : 1, pt: fd[5], kind: '好物', icon: fd[4], title: fd[1], body: fd[2], tsu: fd[3], quote: info.ss ? clip(z.s, fd[0], 70) : '', src: info.title, good: fd[4] });
+      return true;
+    });
+    // 三
+    D.THREES.map(function (q) { var z = info.ss && info.ss.filter(function (y) { return q[0].test(y.s) && !NG.test(y.s); })[0]; return z && { q: q, z: z }; }).filter(Boolean).sort(function (p, q) { return q.q[4] - p.q[4]; }).slice(0, 2)
+      .forEach(function (x) { out.push({ lv: 1, pt: x.q[4], kind: '三', icon: 'count', title: x.q[1], body: x.q[2], tsu: x.q[3], quote: clip(x.z.s, x.q[0], 70), src: info.title }); });
     // 言葉
-    var ks = D.KEYWORDS.map(function (k) { var g = new RegExp(k[0].source, 'g'), m = text.match(g); return m ? { k: k, n: m.length, w: k[4] + Math.min(7, Math.log(m.length + 1) * 2.4) } : null; }).filter(Boolean).sort(function (a, b) { return b.w - a.w; }).slice(0, 4);
+    var ks = D.KEYWORDS.map(function (k) { var g = new RegExp(k[0].source, 'g'), m = text.match(g); return m && !(food && k[3] === food[4]) ? { k: k, n: m.length, w: k[4] + Math.min(7, Math.log(m.length + 1) * 2.4) } : null; }).filter(Boolean).sort(function (a, b) { return b.w - a.w; }).slice(0, 4);
     ks.forEach(function (x) {
       var s = info.ss && info.ss.filter(function (z) { return x.k[0].test(z.s) && !NG.test(z.s); })[0];
       if (info.ss && !s) return;
-      out.push({ lv: 1, pt: Math.round(x.w), kind: '連想', title: x.k[1], body: x.k[2], quote: s ? clip(s.s, x.k[0], 70) : '', src: s ? info.title : '', good: x.k[3] });
+      out.push({ lv: 1, pt: Math.round(x.w), kind: '連想', title: x.k[1], body: x.k[2], quote: s ? clip(s.s, x.k[0], 70) : '', src: s ? info.title : '', good: x.k[3], icon: x.k[3], tsu: pickT('word', name + x.k[1]) });
     });
     // どうしようもないとき
     var san = (text.match(/三/g) || []).length, n3 = chars.length;
-    if (n3 % 3 === 0) out.push({ lv: 1, pt: 15, kind: '文字数', title: '名前が' + n3 + '文字', body: n3 === 3 ? '三文字。三です。' : '3文字が' + (n3 / 3) + '回重なっています。三が重なる、と書いて三重です。', mark: '' + n3 });
-    if (san >= 3) out.push({ lv: 1, pt: 12, kind: '数えた', title: '記事に「三」が' + san + '回出てくる', body: 'Wikipediaの記事を最後まで数えました。' + san + '回も三が重なっています。', mark: '三' });
-    out.push({ lv: 1, pt: 10, kind: '最終手段', title: 'ご先祖が、たぶん伊勢に来ている', body: '江戸時代の「おかげ参り」には数百万人が伊勢へ向かったといわれます。ご先祖のうち一人くらいは来ています。確認のしようがないので、こちらの勝ちです。' });
-    out.push({ lv: 1, pt: 6, kind: '最終手段', title: '見栄を張ったことがある', body: '見栄っ張り。三重っ張り。以上です。' });
+    if (n3 % 3 === 0) out.push({ lv: 1, pt: 15, kind: '文字数', icon: 'count', tsu: pickT('count', name), title: 'お名前が' + n3 + '文字', body: n3 === 3 ? '三文字。三です。' : '3文字が' + (n3 / 3) + '回重なっています。三が重なる、と書いて三重です。' });
+    if (san >= 3) out.push({ lv: 1, pt: 12, kind: '数えた', icon: 'count', tsu: pickT('count', name + '三'), title: '記事に「三」が' + san + '回', body: 'Wikipediaの記事を最後まで数えました。' + san + '回も三が重なっています。' });
+    if (info.ss && !/三重/.test(text) && !PLACE.test(text)) out.push({ lv: 1, pt: 26, kind: '状況証拠', icon: 'ninja', title: '記事に「三重」が一度も出てこない', body: 'これだけの長さの記事に、三重が一度も出てこない。不自然です。だれかが隠しています。', tsu: '無いから書いてへんのや！' });
+    out.push({ lv: 1, pt: 18, kind: '力わざ', icon: 'fan', title: 'お名前を三回重ねてみた', body: name + '、' + name + '、' + name + '。三重になりました。', tsu: 'それやったら何でもなるわ！', big: 1 });
+    out.push({ lv: 1, pt: 10, kind: '最終手段', icon: 'map', title: 'ご先祖が、たぶん伊勢に来ている', body: '江戸時代の「おかげ参り」には数百万人が伊勢へ向かったといわれます。ご先祖のうちお一人くらいは来ています。確認のしようがないので、こちらの勝ちです。', tsu: pickT('last', name) });
+    out.push({ lv: 1, pt: 6, kind: '最終手段', icon: 'fan', title: '見栄を張ったことがある', body: '見栄っ張り。三重っ張り。以上です。', tsu: 'ダジャレで締めるな！' });
     return out;
   }
 
@@ -249,7 +275,7 @@
     if (isMie) {
       var city = cat.map(function (c) { return c.replace('出身の人物', '').replace('三重県出身のスポーツ選手', ''); }).filter(function (c) { return /市$/.test(c); })[0] || '';
       var q = A.ss.filter(function (x) { return x.i < 40 && PLACE.test(x.s) && /出身|生まれ|育/.test(x.s) && !NG.test(x.s); })[0];
-      out.push({ lv: 3, pt: 100, kind: '出身', title: '三重県' + city + 'の人です', body: 'とっかかりなど要りません。どこからどう見ても三重です。おかえりなさい。', quote: q ? clip(q.s, PLACE) : '', src: A.title });
+      out.push({ lv: 3, pt: 100, kind: '出身', icon: 'home', tsu: pickT('born', n), title: '三重県' + city + '出身', body: 'とっかかりなど要りません。どこからどう見ても三重です。おかえりなさいませ。', quote: q ? clip(q.s, PLACE) : '', src: A.title });
     }
     // 2. 記事の中の三重（種類ごとに1件）
     var best = {}, count = 0;
@@ -264,11 +290,11 @@
     Object.keys(best).forEach(function (k) {
       var K = KIND[k], x = best[k].x, re = PLACE.test(x.s) ? PLACE : TEAM;
       var grp = k === 'born' && A.cats.some(function (c) { return /コンビ|トリオ|グループ|バンド/.test(c); });
-      out.push({ lv: K[0], pt: grp ? 96 : K[1], kind: K[2], title: grp ? 'メンバーに三重の人がいる' : K[3], body: grp ? 'ひとり三重がいれば、全員三重です。連帯責任です。' : K[4], quote: clip(x.s, re), src: A.title });
+      out.push({ lv: K[0], pt: grp ? 96 : K[1], kind: K[2], icon: K[5], tsu: grp ? '残りのメンバーの出身地はどうなるねん！' : pickT(k, n), title: grp ? 'メンバーに三重の人がいる' : K[3], body: grp ? 'ひとり三重がいれば、全員三重です。連帯三重です。' : K[4], quote: clip(x.s, re), src: A.title });
     });
     // 3. ENKO（三重にゆかりのある有名人）本人／知り合い
     var E = root.KOJI.ENKO;
-    if (E[n]) out.push({ lv: 2, pt: 88, kind: '家族・学校', title: E[n], body: '調べたら、ちゃんとありました。胸を張って三重と名乗ってください。', src: '三重県出身の人物一覧' });
+    if (E[n]) out.push({ lv: 2, pt: 88, kind: '家族・学校', icon: 'family', title: E[n], body: '調べたら、ちゃんとありました。胸を張って三重を名乗ってください。', tsu: 'それは名乗ってええわ！', src: '三重県出身の人物一覧' });
     // 4. 知り合い
     onStep('知り合いに三重出身がいないか探しています');
     var L = { mie: [], ppl: [] }, BL = [];
@@ -276,15 +302,13 @@
     var idx = {}; (root.MIE_PEOPLE || []).forEach(function (p) { idx[p.t] = p; });
     var fr = friendReasons(A, L.mie, idx); out = out.concat(fr);
     Object.keys(E).forEach(function (t) {
-      if (t === n || t.length < 3) return; var h = A.ss.filter(function (x) { return x.s.indexOf(t) >= 0 && !NG.test(x.s); });
-      if (h.length) out.push({ lv: 2, pt: 42 + Math.min(6, h.length), kind: 'よく一緒にいる人', enko: 1, title: '記事に出てくる' + t + 'さんは、' + E[t], body: t + 'さん経由で三重に到着しました。乗り換え1回です。', quote: clip(h[0].s, t), src: A.title });
+      if (t === n || t.length < 3 || L.mie.indexOf(t) >= 0) return;
+      var z = friend(A, t, t, E[t]); if (z) out.push(z);
     });
-    var en = out.filter(function (x) { return x.enko; }).sort(function (a, b) { return b.pt - a.pt; }).slice(2);
-    out = out.filter(function (x) { return en.indexOf(x) < 0; });
-    try { out = out.concat(await backReasons(A, BL, fr.length ? L.mie : [])); } catch (e) {}
+    try { out = out.concat(await backReasons(A, BL, fr.map(function (x) { return x.who.name; }), idx)); } catch (e) {}
     // 5. 弱ければ、友だちの友だちまで行く
     var top = Math.max.apply(null, out.map(function (x) { return x.pt; }).concat([0]));
-    if (top < 60 && out.filter(function (x) { return x.lv > 1; }).length < 4) { onStep('友だちの友だちまで当たっています'); try { out = out.concat(await secondReasons(A, L.ppl)); } catch (e) {} }
+    if (top < 84 && !out.some(function (x) { return x.who; })) { onStep('友だちの友だちまで当たっています'); try { out = out.concat(await secondReasons(A, L.ppl)); } catch (e) {} }
     // 6. こじつけ
     onStep('仕上げにこじつけています');
     out = out.concat(kojitsuke(info));
@@ -293,15 +317,15 @@
 
   function finish(o) {
     var seen = {};
-    o.reasons = o.reasons.sort(function (a, b) { return b.pt - a.pt; }).filter(function (r) { var k = r.title; if (seen[k]) return false; seen[k] = 1; return true; });
+    o.reasons = o.reasons.sort(function (a, b) { return b.pt - a.pt; }).filter(function (r) { var k = r.title, q = r.quote && (r.src + r.quote.replace(/…/g, '').slice(0, 24)); if (seen[k] || (q && seen[q])) return false; seen[k] = 1; if (q) seen[q] = 1; return true; });
     var real = o.reasons.filter(function (r) { return r.lv > 1; }), direct = real.some(function (r) { return r.lv === 3; });
-    var keep = o.reasons.filter(function (r) { return r.lv === 1 && !(direct && /出身地|名字|同い年|最終手段/.test(r.kind)) && !(real.length && r.kind === '最終手段'); }).slice(0, direct ? 3 : real.length > 4 ? 4 : 6);
+    var keep = o.reasons.filter(function (r) { return r.lv === 1 && !(direct && /出身地|最終手段|状況証拠/.test(r.kind)) && !(real.length && r.kind === '最終手段'); }).slice(0, direct ? 3 : real.length > 4 ? 4 : 6);
     o.reasons = real.concat(keep).sort(function (a, b) { return b.pt - a.pt; });
     var t = o.reasons[0]; o.lv = t.lv;
     // 三重度：いちばん強いゆかり＋積み重ね。3の倍数に丸める
     var add = o.reasons.slice(1).reduce(function (s, r) { return s + r.pt / 34; }, 0);
-    o.score = t.pt >= 100 ? 100 : Math.max(3, Math.min(99, Math.round((t.pt + add) / 3) * 3));
-    o.rank = t.pt >= 100 ? '正真正銘、三重' : t.lv === 3 ? 'もう三重の人' : t.pt >= 76 ? 'ほぼ三重' : t.lv === 2 && t.pt >= 56 ? '三重の知り合い' : t.lv === 2 ? '三重の知り合いの知り合い' : t.pt >= 30 ? '名誉こじつけ三重' : '見栄っ張り三重';
+    o.score = t.pt >= 100 ? 100 : Math.max(3, Math.min(t.lv === 3 ? 99 : t.lv === 2 ? 93 : 60, Math.round((t.pt + add) / 3) * 3));
+    o.rank = t.pt >= 100 ? '正真正銘、三重' : t.lv === 3 ? 'もう三重の人' : t.pt >= 76 ? 'ほぼ三重' : t.lv === 2 && t.pt >= 56 ? (t.who ? '三重の身内' : '三重の知り合い') : t.lv === 2 ? '三重とすれ違った人' : t.pt >= 30 ? '名誉こじつけ三重' : '見栄っ張り三重';
     return o;
   }
 
@@ -311,9 +335,9 @@
     var info = { name: f.name, yomi: f.yomi, pref: f.pref, y: bd[0] || 0, m: bd[1] || 0, d: bd[2] || 0, text: (f.like || '') };
     if (/^[一-龠々]{3,4}$/.test(f.name)) info.sei = f.name.slice(0, 2);
     var out = kojitsuke(info);
-    if (f.pref === '三重県') out.push({ lv: 3, pt: 100, kind: '出身', title: '三重県の人です', body: 'こじつける必要がありません。あなたが来るのを待っていました。おかえりなさい。' });
+    if (f.pref === '三重県') out.push({ lv: 3, pt: 100, kind: '出身', icon: 'home', title: '三重県出身', body: 'こじつける必要がありません。おかえりなさいませ。', tsu: 'ほな何しに来たんや！' });
     return finish({ title: f.name, name: f.name, reasons: out, manual: true, isMie: f.pref === '三重県' });
   }
 
-  root.OINAI = { find: find, check: check, manual: manual, wiki: wiki, base: base, _: { classify: classify, sentences: sentences, profile: profile } };
+  root.OINAI = { find: find, check: check, manual: manual, wiki: wiki, base: base, _: { strong: strong, classify: classify, sentences: sentences, profile: profile } };
 })(typeof window !== 'undefined' ? window : globalThis);

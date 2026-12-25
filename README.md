@@ -9,13 +9,22 @@ https://doushimasho.github.io/mie-oinai/
 
 | やりたいこと | ファイル |
 |---|---|
-| こじつけのネタを足す（言葉・漢字・都道府県） | `kojitsuke.js` に1行足す |
+| こじつけのネタを足す（好物 FOODS・言葉・漢字・都道府県） | `kojitsuke.js` に1行足す |
 | 広告の商品やリンクを変える | `links.js` |
 | VTuber・ゆかりの人・会社を足す | `data/curated.mjs` |
 | 図鑑の棚を増やす | `scripts/roles.mjs` と `build.mjs` の ORDER・INTRO |
+| イラスト | `art.js` |
+| ツッコミのセリフ | `engine.js` の TSU、好物は `kojitsuke.js` |
 | 見た目 | `style.css` |
 
 保存すると GitHub Actions（update）が全ページを作り直します。図鑑の人物データは毎週月曜に自動で集め直します。
 `index.html` と `zukan/` は自動で作られるので、直接書きかえないでください（上書きされます）。
+
+## ネタの決まり
+
+- 他の人をネタにするのは、相方・家族・師弟・親友など強いつながりが記事に書いてあるときだけ
+- 交際・事件・病気・訃報には触れない
+- 事実は曲げない。曲げるのは解釈だけ
+- 人の名前には「様」をつける
 
 人物データ: Wikipedia日本語版（CC BY-SA 4.0）
