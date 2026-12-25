@@ -33,18 +33,23 @@
   function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
   function base(t) { return t.replace(/\s*[（(][^（）()]*[）)]\s*$/, ''); }
   function wiki(t) { return 'https://ja.wikipedia.org/wiki/' + encodeURIComponent(t.replace(/ /g, '_')); }
-  async function api(p, tries) {
+  // Wikipediaに負担をかけない：同時に3件まで、同じ問い合わせは使い回し、混雑（429）なら待って再挑戦
+  var running = 0, queue = [], memo = {};
+  function slot() { return new Promise(function (ok) { if (running < 3) { running++; ok(); } else queue.push(ok); }); }
+  function free() { var n = queue.shift(); if (n) n(); else running--; }
+  function api(p) { var k = JSON.stringify(p); return memo[k] || (memo[k] = get(p).catch(function (e) { delete memo[k]; throw e; })); }
+  async function get(p) {
     var u = new URL(API), q = Object.assign({ format: 'json', formatversion: 2, origin: '*' }, p);
     Object.keys(q).forEach(function (k) { u.searchParams.set(k, q[k]); });
-    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 12000);
+    await slot();
     try {
-      var r = await fetch(u.toString(), { signal: ctl.signal });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return await r.json();
-    } catch (e) {
-      if ((tries || 0) < 1) { await new Promise(function (z) { setTimeout(z, 900); }); return api(p, 1); }
-      throw e;
-    } finally { clearTimeout(timer); }
+      for (var t = 0; ; t++) {
+        var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 12000), r = null, err = null;
+        try { r = await fetch(u.toString(), { signal: ctl.signal }); if (r.ok) return await r.json(); err = new Error('HTTP ' + r.status); } catch (e) { err = e; } finally { clearTimeout(timer); }
+        if (t >= 2) throw err;
+        await new Promise(function (z) { setTimeout(z, (r && r.status === 429 ? 2500 : 900) * (t + 1)); });
+      }
+    } finally { free(); }
   }
 
   /* 名前 → 記事。同名の別人は候補として返す */
