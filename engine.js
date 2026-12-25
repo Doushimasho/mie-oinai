@@ -142,16 +142,23 @@
 
   /* 他の人をネタにするのは、強いつながりが文に書いてあるときだけ。
      名前のすぐ近くに「相方」「妻」「師匠」などがあるかを見る。無ければ使わない。 */
-  var REL = [['相方', /相方/], ['妻', /(?<![一-龠])妻(?!子)/], ['夫', /(?<![一-龠])夫(?![婦人一-龠])/], ['師匠', /師匠|師事/], ['弟子', /弟子/], ['きょうだい', /兄弟(?!船)|姉妹/], ['兄', /(?:実|義|(?<![一-龠]))兄(?![一-龠])/], ['姉', /(?:実|義|(?<![一-龠]))姉(?![一-龠])/], ['弟', /(?:実|義|(?<![一-龠]))弟(?![一-龠])/], ['妹', /(?:実|義|(?<![一-龠]))妹(?![一-龠])/], ['親友', /親友|盟友|大親友/], ['幼なじみ', /幼なじみ|幼馴染/], ['恩師', /恩師/], ['仲よし', /仲が良|仲の良|仲良|親交が深|親交があ|プライベートでも/], ['同級生', /同級生/], ['同期', /同期(?!間)/], ['コンビ', /コンビ(?!ニ|ネ)/], ['ユニット仲間', /ユニット|デュエット|バンド/], ['メンバー', /メンバー/], ['W主演', /W主演|ダブル主演/]];
-  var RPT = { '相方': 95, '妻': 95, '夫': 95, 'きょうだい': 90, '兄': 90, '姉': 90, '弟': 90, '妹': 90, '師匠': 84, '弟子': 82, 'コンビ': 88, '親友': 82, '幼なじみ': 82, '恩師': 78, '仲よし': 76, '同級生': 72, 'メンバー': 74, 'ユニット仲間': 70, '同期': 66, 'W主演': 68 };
+  var REL = [['相方', /相方/], ['父', /(?:実|(?<![一-龠]))父(?![一-龠])|父親/], ['母', /(?:実|(?<![一-龠]))母(?![一-龠])|母親/], ['息子', /息子|長男|次男/], ['娘', /(?<![一-龠])娘(?![一-龠])|長女|次女/], ['妻', /(?<![一-龠])妻(?!子)/], ['夫', /(?<![一-龠])夫(?![婦人一-龠])/], ['師匠', /師匠|師事/], ['弟子', /弟子/], ['きょうだい', /兄弟(?!船)|姉妹/], ['兄', /(?:実|義|(?<![一-龠]))兄(?![一-龠])/], ['姉', /(?:実|義|(?<![一-龠]))姉(?![一-龠])/], ['弟', /(?:実|義|(?<![一-龠]))弟(?![一-龠])/], ['妹', /(?:実|義|(?<![一-龠]))妹(?![一-龠])/], ['親友', /親友|盟友|大親友/], ['幼なじみ', /幼なじみ|幼馴染/], ['恩師', /恩師/], ['仲よし', /仲が良|仲の良|仲良|親交が深|親交があ|プライベートでも/], ['同級生', /同級生/], ['同期', /同期(?!間)/], ['コンビ', /コンビ(?:を組|を結成|結成|として活動)/], ['ユニット仲間', /ユニット|デュエット|バンド/], ['メンバー', /メンバー/], ['W主演', /W主演|ダブル主演/]];
+  var RPT = { '父': 95, '母': 95, '息子': 92, '娘': 92, '親子': 92, '夫婦': 95, '師弟': 82, '相方': 95, '妻': 95, '夫': 95, 'きょうだい': 90, '兄': 90, '姉': 90, '弟': 90, '妹': 90, '師匠': 84, '弟子': 82, 'コンビ': 88, '親友': 82, '幼なじみ': 82, '恩師': 78, '仲よし': 76, '同級生': 72, 'メンバー': 74, 'ユニット仲間': 70, '同期': 66, 'W主演': 68 };
+  /* 名前と同じ読点の区切りの中だけを見る。「父は○○、兄は△△」で取り違えないため。
+     「弟は○○」→ ○○は弟。「○○の弟」→ 書かれているのは本人側なので、向きのない言葉（きょうだい等）に直す */
+  var BOTH = { '兄': 'きょうだい', '姉': 'きょうだい', '弟': 'きょうだい', '妹': 'きょうだい', '父': '親子', '母': '親子', '息子': '親子', '娘': '親子', '妻': '夫婦', '夫': '夫婦', '師匠': '師弟', '弟子': '師弟' };
   function strong(s, n) {
     var t = s.replace(/[『「][^』」]*[』」]/g, function (m) { return m.indexOf(n) >= 0 ? m : '＿'; }), i = t.indexOf(n);
     if (i < 0) return '';
-    var near = t.slice(Math.max(0, i - 13), i) + '◇' + t.slice(i + n.length, i + n.length + 13);
-    // 句点や「、」をまたいだ遠い言葉は関係ないとみなす
-    var L = near.split('◇')[0].split('。').pop(), Rr = near.split('◇')[1].split('。')[0], w = L + '◇' + Rr;
-    var hit = REL.find(function (r) { return r[1].test(w); });
-    return hit ? hit[0] : '';
+    var L = t.slice(Math.max(0, i - 26), i).split(/[。、，（(）)・]/).pop(), after = t.slice(i + n.length).replace(/^[（(][^）)]*[）)]/, ''), Rr = after.slice(0, 16).split(/[。、，（(）)・]/)[0];
+    var last = null; // 名前にいちばん近い言葉をとる
+    REL.forEach(function (r) { var g = new RegExp(r[1].source, 'g'), m; while ((m = g.exec(L))) if (!last || m.index > last.at) last = { at: m.index, end: m.index + m[0].length, rel: r[0] }; });
+    if (/役|演じ|設定/.test(L + Rr)) return '';
+    if (last) return /^(?:$|は|が|も|の|で|に(?!な)|となる|となった|だった|である)/.test(L.slice(last.end)) ? last.rel : '';
+    var hit = REL.find(function (r) { return r[1].test(Rr); });
+    if (!hit) return '';
+    if (BOTH[hit[0]]) return /^の/.test(Rr) ? BOTH[hit[0]] : '';
+    return hit[0];
   }
   function tie(A, n) {
     var best = null, cnt = 0;
@@ -161,10 +168,11 @@
   function friend(A, n, t, fact, back) {
     var me = base(A.title), g = tie(back || A, back ? me : n); if (!g) return null;
     // 相手側の記事で見つけた関係は、向きがある言葉だけ裏返す
-    var rel = back ? ({ '師匠': '弟子', '弟子': '師匠', '妻': 'パートナー', '夫': 'パートナー', '兄': 'きょうだい', '姉': 'きょうだい', '弟': 'きょうだい', '妹': 'きょうだい' }[g.rel] || g.rel) : g.rel;
-    return { lv: 2, pt: Math.min(83, Math.round(RPT[g.rel] * .84) + Math.min(3, g.n)), kind: '知り合い', icon: /パートナー|妻|夫|兄|姉|弟|妹|きょうだい/.test(rel) ? 'family' : 'friend',
-      who: { rel: rel, name: n, fact: fact }, title: rel + 'の' + n + '様が、' + fact,
-      body: me + '様の' + rel + 'は、' + n + '様。その' + n + '様が、' + fact + '。もう、ほぼご本人です。', tsu: pickT('friend', me + n), quote: clip(g.s, back ? me : n), src: back ? back.title : A.title };
+var rel = back ? (BOTH[g.rel] || g.rel) : g.rel, grp = A.cats.some(function (c) { return /お笑いコンビ|お笑いトリオ|グループ|バンド/.test(c); });
+    if (grp) rel = 'メンバー';
+    return { lv: 2, pt: Math.min(83, Math.round(RPT[g.rel] * .84) + Math.min(3, g.n)), kind: '知り合い', icon: /親子|父|母|息子|娘|夫婦|妻|夫|兄|姉|弟|妹|きょうだい/.test(rel) ? 'family' : 'friend',
+      who: { rel: rel, name: n, fact: fact }, title: (/親子|夫婦|師弟|きょうだい|同期|同級生|仲よし|親友|幼なじみ|W主演|コンビ/.test(rel) ? rel + 'である' : rel + 'の') + n + '様が、' + fact,
+      body: (/親子|夫婦|師弟|きょうだい|同期|同級生|仲よし|親友|幼なじみ|W主演|コンビ/.test(rel) ? me + '様と' + n + '様は、' + rel + '。その' : me + '様の' + rel + 'は、' + n + '様。その') + n + '様が、' + fact + '。もう、ほぼご本人です。', tsu: pickT('friend', me + n), quote: clip(g.s, back ? me : n), src: back ? back.title : A.title };
   }
   function friendReasons(A, mie, idx) {
     return mie.filter(function (t) { return t !== A.title && base(t).length > 1; }).map(function (t) { var p = idx[t]; return friend(A, base(t), t, '三重県' + (p && p.c || '') + '出身'); }).filter(Boolean).sort(function (a, b) { return b.pt - a.pt; }).slice(0, 3);
@@ -180,7 +188,7 @@
     var got = await Promise.all(c.map(function (x) { return article(x[0]).catch(function () { return null; }); })), out = [], me = base(A.title);
     got.forEach(function (B, k) {
       if (!B || EXCLUDE.test(B.cats.join('/'))) return;
-      var best = sentences(B.text).filter(function (x) { return PLACE.test(x.s) && !NG.test(x.s); }).map(function (x) { return [x, KIND[classify(x.s, x.sec, x.i < 30)]]; }).filter(function (x) { return x[1][1] >= 56; }).sort(function (a, b) { return b[1][1] - a[1][1]; })[0];
+      var best = sentences(B.text).filter(function (x) { return PLACE.test(x.s) && !NG.test(x.s); }).map(function (x) { return [x, KIND[classify(x.s, x.sec, x.i < 30)]]; }).filter(function (x) { return x[1][1] >= 76; }).sort(function (a, b) { return b[1][1] - a[1][1]; })[0];
       if (!best) return;
       var n = base(B.title), r = c[k][1].rel;
       out.push({ lv: 2, pt: Math.min(66, 28 + Math.round(best[1][1] / 3) + Math.round(RPT[r] / 12)), kind: '近い人から借りる', icon: 'friend', who: { rel: r, name: n, fact: best[1][3] }, title: r + 'の' + n + '様が、' + best[1][3],
@@ -218,9 +226,16 @@
     var food = null;
     (info.ss || [{ s: text }]).some(function (z) {
       if (NG.test(z.s)) return false;
-      var like = !info.ss || /好物|好きな(?:食|料理|飲|お酒|スイ|おやつ|お菓子|もの)|(?:食べ|飲む)[^。]{0,8}好き|に目がない|大好き|愛飲|愛食/.test(z.s), hate = info.ss && /嫌いな食|苦手な食|食べられない|食べることができない/.test(z.s) && !like;
-      if (!like && !hate) return false;
-      var fd = D.FOODS.filter(function (q) { return q[0].test(z.s); }).sort(function (p, q) { return q[5] - p[5]; })[0];
+      // 「好き」の言葉のすぐそばにある食べ物だけを見る（同じ文の別の食べ物を拾わない）
+      var zone = '', m, hate = false;
+      if (!info.ss) zone = z.s;
+      else {
+        if ((m = z.s.match(/好きな(?:食べ物|食べもの|料理|飲み物|お酒|スイーツ|おやつ|お菓子)|好物は/))) zone = z.s.slice(m.index + m[0].length, m.index + m[0].length + 34);
+        else if ((m = z.s.match(/大?好物|に目がない|が大好き|を?愛飲|を?愛食|が好き/))) zone = z.s.slice(Math.max(0, m.index - 24), m.index).split(/[。]/).pop();
+        else if ((m = z.s.match(/(?:嫌い|苦手)な(?:食べ物|食べもの|料理)は?|が食べられない|を食べることができない/))) { hate = true; zone = /^(?:嫌い|苦手)/.test(m[0]) ? z.s.slice(m.index + m[0].length, m.index + m[0].length + 26) : z.s.slice(Math.max(0, m.index - 16), m.index); }
+      }
+      if (!zone) return false;
+      var fd = D.FOODS.filter(function (q) { return q[0].test(zone); }).sort(function (p, q) { return q[5] - p[5]; })[0];
       if (!fd) return false;
       food = fd;
       out.push(hate ? { lv: 1, pt: 36, kind: '苦手', icon: fd[4], title: fd[1].replace('好物が', '') + 'が苦手', body: '避けているということは、意識しているということ。三重を意識しすぎです。', tsu: '好きの反対をこっちに寄せるな！', quote: clip(z.s, fd[0], 70), src: info.title, good: fd[4] }
@@ -257,7 +272,7 @@
     o.dead = A.cats.some(function (c) { return /年没$/.test(c); });
     var joined = A.cats.filter(function (c) { return /出身/.test(c); }).join('/');
     o.pref = root.KOJI.PREFS.find(function (p) { return joined.indexOf(p + '出身') >= 0; });
-    if (!o.pref) { var e = A.text.slice(0, 2500), hit = null; root.KOJI.PREFS.forEach(function (p) { var i = e.search(new RegExp(p + '[^。、]{0,16}(?:出身|生まれ|に生まれ)')); if (i >= 0 && (hit === null || i < hit[0])) hit = [i, p]; }); if (hit) o.pref = hit[1]; }
+    if (!o.pref) { var e = A.text.slice(0, 2500), hit = null; root.KOJI.PREFS.forEach(function (p) { var i = e.search(new RegExp(p + '[^。、\\n]{0,30}(?:出身|生まれ)')); if (i >= 0 && (hit === null || i < hit[0])) hit = [i, p]; }); if (hit) o.pref = hit[1]; }
     if (!o.sei && /^[一-龠々]{3,4}$/.test(o.name)) o.sei = o.name.slice(0, 2);
     return o;
   }

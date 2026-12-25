@@ -1,6 +1,7 @@
 // data/people.json と data/curated.mjs から、サイトの全ページを作る。  node build.mjs
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 import { ROLES, CITIES } from './scripts/roles.mjs';
 import { PIN, LABEL, ADD, VTUBER, YUKARI, YOSE, MAKER } from './data/curated.mjs';
 const require = createRequire(import.meta.url);
@@ -8,7 +9,8 @@ const { GOODS, TRIPS, shopLinks } = require('./links.js');
 require('./art.js'); const ART = globalThis.ART;
 const SITE = 'https://doushimasho.github.io/mie-oinai/';
 const GC = 'https://shuminator.goatcounter.com/count';   // アクセス計測（空にすると止まる）
-const V = Date.now().toString(36);
+// 中身が変わったときだけ番号が変わる（毎回変えると自動更新が無駄な記録を作る）
+const V = createHash('md5').update(['style.css','app.js','art.js','engine.js','kojitsuke.js','links.js','data/people.json','data/curated.mjs'].map(f => fs.readFileSync(f)).join('')).digest('hex').slice(0, 8);
 
 const src = JSON.parse(fs.readFileSync('data/people.json', 'utf8'));
 const have = new Set(src.map(p => p.t));
