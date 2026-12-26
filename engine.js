@@ -150,7 +150,7 @@
   /* 他の人をネタにするのは、強いつながりが文に書いてあるときだけ。
      名前のすぐ近くに「相方」「妻」「師匠」などがあるかを見る。無ければ使わない。 */
   var REL = [['相方', /相方/], ['父', /(?:実|(?<![一-龠]))父(?![一-龠])|父親/], ['母', /(?:実|(?<![一-龠]))母(?![一-龠])|母親/], ['息子', /息子|長男|次男/], ['娘', /(?<![一-龠])娘(?![一-龠])|長女|次女/], ['妻', /(?<![一-龠])妻(?!子)/], ['夫', /(?<![一-龠])夫(?![婦人一-龠])/], ['師匠', /師匠|師事/], ['弟子', /弟子/], ['きょうだい', /兄弟(?!船)|姉妹/], ['兄', /(?:実|義|(?<![一-龠]))兄(?![一-龠])/], ['姉', /(?:実|義|(?<![一-龠]))姉(?![一-龠])/], ['弟', /(?:実|義|(?<![一-龠]))弟(?![一-龠])/], ['妹', /(?:実|義|(?<![一-龠]))妹(?![一-龠])/], ['親友', /親友|盟友|大親友/], ['幼なじみ', /幼なじみ|幼馴染/], ['恩師', /恩師/], ['仲よし', /仲が良|仲の良|仲良|親交が深|親交があ|プライベートでも/], ['同級生', /同級生/], ['同期', /同期(?!間)/], ['コンビ', /コンビ(?:を組|を結成|結成|として活動)/], ['ユニット仲間', /ユニット|デュエット|バンド/], ['メンバー', /メンバー/]];
-  var RPT = { '父': 95, '母': 95, '息子': 92, '娘': 92, '親子': 92, '夫婦': 95, '師弟': 82, '相方': 95, '妻': 95, '夫': 95, 'きょうだい': 90, '兄': 90, '姉': 90, '弟': 90, '妹': 90, '師匠': 84, '弟子': 82, 'コンビ': 88, '親友': 82, '幼なじみ': 82, '恩師': 78, '仲よし': 76, '同級生': 72, 'メンバー': 74, 'ユニット仲間': 70, '同期': 66 };
+  var RPT = { '父': 95, '母': 95, '息子': 92, '娘': 92, '親子': 92, '夫婦': 95, '師弟': 82, '相方': 95, '妻': 95, '夫': 95, 'きょうだい': 90, '兄': 90, '姉': 90, '弟': 90, '妹': 90, '師匠': 84, '弟子': 82, 'コンビ': 88, '親友': 82, '幼なじみ': 82, '恩師': 78, '仲よし': 76, '同級生': 72, 'メンバー': 96, 'ユニット仲間': 70, '同期': 66 };
   /* 名前と同じ読点の区切りの中だけを見る。「父は○○、兄は△△」で取り違えないため。
      「弟は○○」→ ○○は弟。「○○の弟」→ 書かれているのは本人側なので、向きのない言葉（きょうだい等）に直す */
   var BOTH = { '兄': 'きょうだい', '姉': 'きょうだい', '弟': 'きょうだい', '妹': 'きょうだい', '父': '親子', '母': '親子', '息子': '親子', '娘': '親子', '妻': '夫婦', '夫': '夫婦', '師匠': '師弟', '弟子': '師弟' };
@@ -182,11 +182,20 @@
     A.ss.forEach(function (x) { if (x.s.indexOf(n) < 0) return; cnt++; if (NG.test(x.s)) return; var r = strong(x.s, n) || (A.thing ? credit(x.s, n) : ''); if (r && (!best || RPT[r] > RPT[best.rel])) best = { rel: r, s: x.s }; });
     return best && { rel: best.rel, s: best.s, n: cnt };
   }
+  /* コンビ・グループの記事で、その人がメンバーかどうか */
+  function isGroup(A) { return A.cats.some(function (c) { return /お笑いコンビ|お笑いトリオ|グループ|バンド/.test(c); }) || /^[^。]{0,60}(?:お笑い(?:コンビ|トリオ)|グループ|バンド)/.test(A.text); }
+  function member(A, n, back) {
+    var me = base(A.title);
+    if (!isGroup(A)) return null;
+    if (back) { var h = back.text.slice(0, 260).replace(/[\s「」『』]/g, ''); return new RegExp('(?:コンビ|トリオ|グループ|バンド)(?:・|、|の)?' + esc(me) + '|' + esc(me) + '(?:の(?:ボケ|ツッコミ|メンバー|ボーカル|リーダー)|のうち)').test(h) ? { rel: 'メンバー', s: back.ss[0].s, n: 3 } : null; }
+    var t = A.text.replace(/[ 　]/g, ''); if (!new RegExp(esc(n) + '[（(][ぁ-ん]').test(t)) return null;
+    var x = A.ss.filter(function (y) { return y.s.replace(/[ 　]/g, '').indexOf(n) >= 0; })[0]; return x && { rel: 'メンバー', s: x.s, n: 3 };
+  }
   function friend(A, n, t, fact, back) {
-    var me = base(A.title), g = tie(back || A, back ? me : n); if (!g) return null;
+    var me = base(A.title), g = member(A, n, back) || tie(back || A, back ? me : n); if (!g) return null;
     // 相手側の記事で見つけた関係は、向きがある言葉だけ裏返す
-var rel = back ? (BOTH[g.rel] || g.rel) : g.rel, grp = A.cats.some(function (c) { return /お笑いコンビ|お笑いトリオ|グループ|バンド/.test(c); });
-    if (grp) rel = 'メンバー';
+var rel = back ? (BOTH[g.rel] || g.rel) : g.rel, grp = isGroup(A);
+    if (grp && g.rel === 'メンバー') rel = 'メンバー';
     return { lv: 2, pt: Math.min(83, Math.round(RPT[g.rel] * .84) + Math.min(3, g.n)), kind: '知り合い', icon: /親子|父|母|息子|娘|夫婦|妻|夫|兄|姉|弟|妹|きょうだい/.test(rel) ? 'family' : 'friend',
       who: { rel: rel, name: n, fact: fact }, title: (/親子|夫婦|師弟|きょうだい|同期|同級生|仲よし|親友|幼なじみ|コンビ/.test(rel) ? rel + 'である' : rel + 'の') + n + '様が、' + fact,
       body: (/親子|夫婦|師弟|きょうだい|同期|同級生|仲よし|親友|幼なじみ|コンビ/.test(rel) ? me + '様と' + n + '様は、' + rel + '。その' : me + '様の' + rel + 'は、' + n + '様。その') + n + '様が、' + fact + '。もう、ほぼご本人です。', tsu: pickT('friend', me + n), quote: clip(g.s, back ? me : n), src: back ? back.title : A.title };
@@ -308,7 +317,9 @@ var rel = back ? (BOTH[g.rel] || g.rel) : g.rel, grp = A.cats.some(function (c) 
     if (!A.text) return known(asked || title) || { title: title, empty: true };
     if (EXCLUDE.test(A.cats.join('/'))) return { title: A.title, blocked: true };
     A.ss = sentences(A.text); A.thing = !isPerson(A);
-    var info = profile(A), out = [], n = info.name, cat = A.cats.filter(function (c) { return CATS.indexOf(c) >= 0; });
+    var info = profile(A), out = [], n = info.name;
+    if (asked && thing([asked]).length) n = info.name = asked; // 「スーパーカブ」と聞かれたら、そのまま呼ぶ
+    var cat = A.cats.filter(function (c) { return CATS.indexOf(c) >= 0; });
     var isMie = cat.length > 0;
     // 0. 作品・会社・商品の決定的なゆかり
     var th = thing([A.title, base(A.title), asked || '']);
