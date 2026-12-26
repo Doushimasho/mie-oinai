@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { ROLES, CITIES } from './scripts/roles.mjs';
 import { PIN, LABEL, ADD, VTUBER, YUKARI, YOSE } from './data/curated.mjs';
 const require = createRequire(import.meta.url);
-const { GOODS, TRIPS, shopLinks } = require('./links.js');
+const { GOODS, TRIPS, shopLinks, pickGoods } = require('./links.js');
 require('./art.js'); const ART = globalThis.ART;
 const { PREFS, THINGS } = require('./kojitsuke.js');
 // モノ図鑑：事実の種類から棚を分ける
@@ -61,7 +61,7 @@ ${body}
   fs.mkdirSync(path.includes('/') ? path.split('/')[0] : '.', { recursive: true });
   fs.writeFileSync(path, html);
 }
-const goodsHtml = keys => `<section class="ads"><div class="wrap"><h2><span class="pr">広告</span>三重といえば、の名物</h2><p class="small" style="margin:0">食べれば体の一部が三重になります。</p><ul class="goods" id="goods">${keys.map(k => { const g = GOODS[k]; return `<li>${ART.icon(k)}<h3>${e(g.n)}</h3><p class="by">${e(g.by)}</p><p>${e(g.s)}</p><div class="shops">${shopLinks(g.kw).map(s => `<a href="${e(s[1])}" target="_blank" rel="noopener sponsored nofollow">${s[0]}</a>`).join('')}</div></li>`; }).join('')}</ul><div class="trip">${TRIPS.map(t => `<a href="${e(t.href)}" target="_blank" rel="noopener sponsored nofollow" data-t="ad/asoview">${e(t.n)}<small>${e(t.s)}（アソビュー!）</small></a>`).join('')}</div></div></section>`;
+const goodsHtml = keys => `<section class="ads"><div class="wrap"><h2><span class="pr">広告</span>三重といえば、の名物</h2><p class="small" style="margin:0">知っていた三重も、知らずに食べていた三重も。</p><div id="goods">${pickGoods(keys).map((row, i) => `<h3 class="gh${i ? ' so' : ''}">${i ? 'え、それも三重？' : '三重の定番'}</h3><ul class="goods">${row.map(k => { const g = GOODS[k]; return `<li>${ART.icon(k)}<h3>${e(g.n)}</h3><p class="by">${e(g.by)}</p><p>${e(g.s)}</p><div class="shops">${shopLinks(g.kw).map(s => `<a href="${e(s[1])}" target="_blank" rel="noopener sponsored nofollow">${s[0]}</a>`).join('')}</div></li>`; }).join('')}</ul>`).join('')}</div><div class="trip">${TRIPS.map(t => `<a href="${e(t.href)}" target="_blank" rel="noopener sponsored nofollow" data-t="ad/asoview">${e(t.n)}<small>${e(t.s)}（アソビュー!）</small></a>`).join('')}</div></div></section>`;
 // 名前が主役。上位は寄席の木札、続きは大きな名前、残りも名前だけを並べる
 const nm = t => { const n = [...base(t)].length; return n > 9 ? 'xs' : n > 6 ? 's' : n > 4 ? 'm' : 'l'; };
 const meta = p => [p.d, p.c[0], p.y ? p.y + '年' : ''].filter(Boolean).slice(0, 2).join('・');

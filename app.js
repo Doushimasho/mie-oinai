@@ -18,11 +18,10 @@
   function goods(list) {
     var keys = [];
     (list || []).forEach(function (r) { if (r.good && GOODS[r.good] && keys.indexOf(r.good) < 0) keys.push(r.good); });
-    ['beef', 'ebi', 'udon', 'pearl'].forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
-    $('#goods').innerHTML = keys.slice(0, 4).map(function (k) {
+    $('#goods').innerHTML = pickGoods(keys).map(function (row, i) { return '<h3 class="gh' + (i ? ' so' : '') + '">' + (i ? 'え、それも三重？' : '三重の定番') + '</h3><ul class="goods">' + row.map(function (k) {
       var g = GOODS[k];
       return '<li>' + ART.icon(k) + '<h3>' + h(g.n) + '</h3><p class="by">' + h(g.by) + '</p><p>' + h(g.s) + '</p><div class="shops">' + shopLinks(g.kw).map(function (s) { return '<a href="' + h(s[1]) + '" target="_blank" rel="noopener sponsored nofollow" data-t="ad/' + k + '/' + s[0] + '">' + s[0] + '</a>'; }).join('') + '</div></li>';
-    }).join('');
+    }).join('') + '</ul>'; }).join('');
   }
   /* 大きく見せる一枚 */
   function fit(t) { var n = Array.from(t).length; return n > 16 ? 's' : n > 9 ? 'm' : 'l'; }
