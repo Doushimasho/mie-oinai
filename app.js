@@ -9,16 +9,16 @@
     sheet.textContent = t; sheet.classList.remove('flip'); void sheet.offsetWidth; sheet.classList.add('flip');
   }
   function sama(n) { return /様$/.test(n) ? n : n + '様'; }
-  var LV = { 1: '一重丸', 2: '二重丸', 3: '三重丸' };
-  var RULE = { 1: '直接のゆかりは見つからなかったので、こじつけました。', 2: '人や仕事を通じて、三重とつながっています。', 3: '文句なしの三重です。' };
+  var LV = { 0: 'まだ丸なし', 1: '一重丸', 2: '二重丸', 3: '三重丸' };
+  var RULE = { 0: '正直に言います。見つかりませんでした。', 1: '直接のゆかりは見つからなかったので、こじつけました。', 2: '人や仕事を通じて、三重とつながっています。', 3: '文句なしの三重です。' };
   var NUM = ['', '一枚目', '二枚目', '三枚目', '四枚目', '五枚目', '六枚目', '七枚目', '八枚目', '九枚目', '十枚目'];
   function quote(r) { return r.quote ? '<blockquote>' + h(r.quote) + '<cite>Wikipedia「<a href="' + OINAI.wiki(r.src) + '" target="_blank" rel="noopener">' + h(r.src) + '</a>」より</cite></blockquote>' : ''; }
   function setUrl(q) { try { history.replaceState(null, '', q ? '?q=' + encodeURIComponent(q) : location.pathname); } catch (e) {} }
 
   function goods(list) {
     var keys = [];
-    (list || []).forEach(function (r) { if (r.good && keys.indexOf(r.good) < 0) keys.push(r.good); });
-    ['azuki', 'beef', 'furusato', 'udon', 'guide', 'baby'].forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
+    (list || []).forEach(function (r) { if (r.good && GOODS[r.good] && keys.indexOf(r.good) < 0) keys.push(r.good); });
+    ['beef', 'ebi', 'udon', 'pearl'].forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); });
     $('#goods').innerHTML = keys.slice(0, 4).map(function (k) {
       var g = GOODS[k];
       return '<li>' + ART.icon(k) + '<h3>' + h(g.n) + '</h3><p class="by">' + h(g.by) + '</p><p>' + h(g.s) + '</p><div class="shops">' + shopLinks(g.kw).map(function (s) { return '<a href="' + h(s[1]) + '" target="_blank" rel="noopener sponsored nofollow" data-t="ad/' + k + '/' + s[0] + '">' + s[0] + '</a>'; }).join('') + '</div></li>';
@@ -29,13 +29,12 @@
   function panel(o, i) {
     var r = o.reasons[i], big;
     if (r.who) big = '<div class="route"><p class="nm ' + fit(sama(o.name)) + '">' + h(sama(o.name)) + '</p><p class="rel"><span>' + h(r.who.rel) + '</span></p><p class="nm ' + fit(sama(r.who.name)) + '">' + h(sama(r.who.name)) + '</p></div><h3 class="don ' + fit(r.who.fact) + '">' + h(r.who.fact) + '！</h3>';
-    else if (r.big) big = '<p class="triple" aria-hidden="true">' + h(o.name) + '</p><h3 class="don ' + fit(r.title) + '">' + h(r.title) + '</h3>';
     else big = ART.icon(r.icon) + '<h3 class="don ' + fit(r.title) + '">' + h(r.title) + '！</h3>';
     $('#panel').innerHTML = '<p class="tag">' + (NUM[i + 1] || (i + 1) + '枚目') + '<b>' + h(r.kind) + '</b></p><div class="big">' + big + '</div>'
       + '<div class="talk b">' + ART.boke() + '<p>' + h(r.body) + '</p></div><div class="talk t"><p>' + h(r.tsu || 'なんでやねん！') + '</p>' + ART.tsu() + '</div>' + quote(r)
-      + '<div class="next">' + (i + 1 < o.reasons.length ? '<button class="btn" id="nx">弱いわ！ 次！</button>' : '<button class="btn" id="nx">もうええわ！（最初に戻る）</button>') + '<span>' + (i + 1) + ' / ' + o.reasons.length + '</span></div>';
+      + (o.reasons.length < 2 ? '' : '<div class="next">' + (i + 1 < o.reasons.length ? '<button class="btn" id="nx">弱いわ！ 次！</button>' : '<button class="btn" id="nx">もうええわ！（最初に戻る）</button>') + '<span>' + (i + 1) + ' / ' + o.reasons.length + '</span></div>');
     $('#panel').classList.remove('in'); void $('#panel').offsetWidth; $('#panel').classList.add('in');
-    $('#nx').onclick = function () { panel(o, (i + 1) % o.reasons.length); $('#panel').scrollIntoView({ block: 'start' }); $('#nx').focus({ preventScroll: true }); track('next'); };
+    if ($('#nx')) $('#nx').onclick = function () { panel(o, (i + 1) % o.reasons.length); $('#panel').scrollIntoView({ block: 'start' }); $('#nx').focus({ preventScroll: true }); track('next'); };
   }
   function show(o, alts) {
     o.reasons = o.reasons.slice(0, 10); cur = o; mekuri(o.name);
@@ -64,12 +63,13 @@
     try {
       var t = q, alts = [];
       if (!exact) { var f = await OINAI.find(q); if (my !== seq) return; t = f.title; alts = f.alts; }
+      if (!t && OINAI.known(q)) { show(OINAI.known(q), alts); track('check/' + q); return; }
       if (!t) {
         message(sama(q) + 'は、Wikipediaに見つかりませんでした', '見つからなくても、こじつけることはできます。下の欄に出身地や好きなものを入れてください。', (alts.length ? '<p class="alts" style="margin-top:12px">もしかして　' + alts.map(function (a) { return '<button data-title="' + h(a) + '">' + h(a) + '</button>'; }).join('') + '</p>' : '') + '<p style="margin:14px 0 0"><a class="btn" href="#self">手でこじつける</a></p>');
         R.querySelectorAll('.alts button').forEach(function (b) { b.onclick = function () { run(b.dataset.title, true); }; });
         self.name.value = q; return;
       }
-      var o = await OINAI.check(t, function (m) { if (my === seq) waiting(m); });
+      var o = await OINAI.check(t, function (m) { if (my === seq) waiting(m); }, exact ? '' : q);
       if (my !== seq) return;
       if (o.blocked) { message('この項目は、判定していません', '事件や人の尊厳にかかわる記事は、こじつけの対象から外しています。別の名前でどうぞ。'); return; }
       if (o.empty) { message('記事の中身を読めませんでした', '別の書き方（フルネームなど）で試してください。'); return; }

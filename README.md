@@ -10,8 +10,10 @@ https://doushimasho.github.io/mie-oinai/
 | やりたいこと | ファイル |
 |---|---|
 | こじつけのネタを足す（好物 FOODS・言葉・漢字・都道府県） | `kojitsuke.js` に1行足す |
+| 作品・会社・商品のゆかりを足す | `kojitsuke.js` の THINGS（モノ図鑑にも自動で載る） |
+| 図鑑の先頭に出す方を変える | `data/curated.mjs` の PIN |
 | 広告の商品やリンクを変える | `links.js` |
-| VTuber・ゆかりの人・会社を足す | `data/curated.mjs` |
+| VTuber・ゆかりの人を足す | `data/curated.mjs` |
 | 図鑑の棚を増やす | `scripts/roles.mjs` と `build.mjs` の ORDER・INTRO |
 | イラスト | `art.js` |
 | ツッコミのセリフ | `engine.js` の TSU、好物は `kojitsuke.js` |

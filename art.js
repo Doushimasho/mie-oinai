@@ -10,7 +10,7 @@
 
   /* 三重丸：まん中が真珠、二重めがしめ縄、三重めが伊勢えび */
   function pearl(on) {
-    return on ? '<circle cx="150" cy="150" r="34" fill="#fdf3ee" stroke="' + K + '" stroke-width="4"/><path d="M128 158a25 25 0 0 0 40 12" fill="none" stroke="#e9b9b4" stroke-width="7"/><ellipse cx="139" cy="136" rx="9" ry="6" fill="#fff" transform="rotate(-35 139 136)"/><path d="M182 112l4 9 9 4-9 4-4 9-4-9-9-4 9-4z" fill="' + Y + '" stroke="' + K + '" stroke-width="2.5"/>' : '';
+    return on ? '<circle cx="150" cy="150" r="34" fill="#fdf3ee" stroke="' + K + '" stroke-width="4"/><path d="M128 158a25 25 0 0 0 40 12" fill="none" stroke="#e9b9b4" stroke-width="7"/><ellipse cx="139" cy="136" rx="9" ry="6" fill="#fff" transform="rotate(-35 139 136)"/><path d="M182 112l4 9 9 4-9 4-4 9-4-9-9-4 9-4z" fill="' + Y + '" stroke="' + K + '" stroke-width="2.5"/>' : '<circle cx="150" cy="150" r="34" fill="none" stroke="#a9bfbe" stroke-width="10" stroke-dasharray="3 9" opacity=".6"/>';
   }
   function rope(on) {
     var o = '', i, a, b, c = 150, r = 61;
@@ -37,7 +37,7 @@
     o += '<path d="M112 236c30-12 62-10 84 8 8 8 6 22-6 28-26 14-58 14-82 2z" fill="' + R + '" stroke="' + K + '" stroke-width="4.5"/><path d="M118 243c20-7 42-7 60 0" fill="none" stroke="' + O + '" stroke-width="5"/><circle cx="178" cy="247" r="10" fill="#fff" stroke="' + K + '" stroke-width="3.5"/><circle cx="181" cy="247" r="4.5" fill="' + K + '"/><path d="M166 268q9 5 17-2" fill="none" stroke="' + K + '" stroke-width="3.5"/>';
     return o;
   }
-  function maru(lv) { return svg('-6 -6 312 312', ebiRing(lv > 2) + rope(lv > 1) + pearl(true), ['', '一重丸（真珠）', '二重丸（真珠としめ縄）', '三重丸（真珠としめ縄と伊勢えび）'][lv], 'art maru'); }
+  function maru(lv) { return svg('-6 -6 312 312', ebiRing(lv > 2) + rope(lv > 1) + pearl(lv > 0), ['まだ丸なし', '一重丸（真珠）', '二重丸（真珠としめ縄）', '三重丸（真珠としめ縄と伊勢えび）'][lv], 'art maru'); }
 
   /* 漫才コンビ：言い張る「えび」と、つっこむ「うし」 */
   function boke() {
@@ -77,6 +77,13 @@
     count: '<rect x="8" y="22" width="84" height="56" rx="5" fill="' + S + '"' + s4 + '/><path d="M18 38h64M18 50h64M18 64h64"' + n4 + '/><g fill="' + R + '" stroke="' + K + '" stroke-width="3"><circle cx="30" cy="38" r="6"/><circle cx="44" cy="38" r="6"/><circle cx="58" cy="38" r="6"/><circle cx="50" cy="64" r="6"/><circle cx="64" cy="64" r="6"/><circle cx="36" cy="64" r="6"/></g>',
     ninja: '<circle cx="50" cy="48" r="34" fill="' + K + '"' + s4 + '/><path d="M20 42h60v16H20z" fill="#f6d3b8"' + s4 + '/><path d="M32 46l10 4M68 46l-10 4"' + n4 + '/><path d="M80 70l14 14-6 2 0 8-12-14zM18 78l12 4 12-4-4 12 4 8-12-4-8 4 0-10z" fill="#c9d4d4"' + s4 + '/>',
     fan: '<path d="M50 86L8 40C30 14 70 14 92 40z" fill="' + R + '"' + s4 + '/><path d="M50 86L24 28M50 86L41 21M50 86L59 21M50 86L76 28"' + n4 + '/><circle cx="50" cy="86" r="5" fill="' + Y + '"' + s4 + '/>',
+    ball: '<circle cx="50" cy="50" r="38" fill="#fff"' + s4 + '/><path d="M24 22c14 14 14 42 0 56M76 22c-14 14-14 42 0 56" fill="none" stroke="' + R + '" stroke-width="5"/><path d="M28 34l8-3M31 46l8-1M31 57l8 2M28 68l7 4M72 34l-8-3M69 46l-8-1M69 57l-8 2M72 68l-7 4" stroke="' + R + '" stroke-width="4"/>',
+    soccer: '<circle cx="50" cy="50" r="38" fill="#fff"' + s4 + '/><path d="M50 33l16 12-6 19H40l-6-19z" fill="' + K + '"/><path d="M50 33V14M66 45l19-6M60 64l12 17M40 64L28 81M34 45l-19-6"' + n4 + '/>',
+    star: '<path d="M50 8l13 27 29 4-21 21 5 30-26-14-26 14 5-30L8 39l29-4z" fill="' + Y + '"' + s4 + '/>',
+    note: '<path d="M36 74V22l44-10v52" fill="none" stroke="' + K + '" stroke-width="8"/><path d="M36 36l44-10" stroke="' + K + '" stroke-width="10"/><ellipse cx="26" cy="76" rx="15" ry="11" fill="' + R + '"' + s4 + '/><ellipse cx="70" cy="66" rx="15" ry="11" fill="' + R + '"' + s4 + '/>',
+    run: '<circle cx="50" cy="38" r="28" fill="' + Y + '"' + s4 + '/><circle cx="50" cy="38" r="17" fill="#fff"' + s4 + '/><path d="M34 60L24 94l16-8 8 10 6-28M66 60l10 34-16-8-8 10" fill="' + R + '"' + s4 + '/><path d="M46 32l5-4v20"' + n4 + '/>',
+    kabuto: '<path d="M18 62c0-28 12-42 32-42s32 14 32 42z" fill="' + T + '"' + s4 + '/><path d="M50 36C40 30 30 18 30 4c10 4 18 12 20 20 2-8 10-16 20-20 0 14-10 26-20 32z" fill="' + Y + '"' + s4 + '/><path d="M10 62h80l6 22H76l-4-10H28l-4 10H4z" fill="' + R + '"' + s4 + '/>',
+    coin: '<circle cx="50" cy="50" r="38" fill="' + Y + '"' + s4 + '/><circle cx="50" cy="50" r="28" fill="none" stroke="' + K + '" stroke-width="3"/><path d="M36 30l14 18 14-18M50 48v24M38 52h24M38 62h24" fill="none" stroke="' + K + '" stroke-width="6"/>',
     /* 品 */
     azuki: '<g transform="rotate(12 50 50)"><path d="M44 74h12v20H44z" fill="#f2dcae"' + s4 + '/><rect x="28" y="6" width="44" height="70" rx="7" fill="#7a3140"' + s4 + '/><path d="M37 14v52" stroke="#a85a68" stroke-width="5"/><path d="M50 20l6 3M58 36l5-3M48 48l6 4M60 62l5-2" stroke="#4d1a26" stroke-width="5"/></g>',
     baby: '<path d="M18 16l7 5 8-5 9 5 8-5 8 5 9-5 8 5 7-5v72H18z" fill="' + Y + '"' + s4 + '/><path d="M18 34h64v26H18z" fill="' + R + '"' + s4 + '/><path d="M28 42c8 8 14-6 22 2s14-4 22 2M28 52c8 6 14-6 22 0s14-4 22 2" fill="none" stroke="' + Y + '" stroke-width="4"/><path d="M30 76c10-6 12 6 22 0s12 4 18 0" fill="none" stroke="#a96a14" stroke-width="5"/>',

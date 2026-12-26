@@ -3,10 +3,14 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { ROLES, CITIES } from './scripts/roles.mjs';
-import { PIN, LABEL, ADD, VTUBER, YUKARI, YOSE, MAKER } from './data/curated.mjs';
+import { PIN, LABEL, ADD, VTUBER, YUKARI, YOSE } from './data/curated.mjs';
 const require = createRequire(import.meta.url);
 const { GOODS, TRIPS, shopLinks } = require('./links.js');
 require('./art.js'); const ART = globalThis.ART;
+const { PREFS, THINGS } = require('./kojitsuke.js');
+// モノ図鑑：事実の種類から棚を分ける
+const MONO = Object.entries(THINGS).map(([k, v]) => ({ n: k.split('|')[0].replace(/\s*\([^)]*\)$/, ''), q: k.split('|')[0], ...Object.fromEntries(['rel','who','fact','boke','tsu','icon'].map((x, i) => [x, v[0][i]])) }));
+const monoShelf = m => m.n === 'ポケットモンスター' ? 0 : /創業|社長|会社|学長/.test(m.rel) && !/制作会社/.test(m.rel) || /本社|創業|ルーツ|工場は|亀山モデル/.test(m.fact) ? 1 : /声|作|監督|演出|シナリオ|歌|モデル|元ネタ|名前の主|メンバー|ボーカル|イラスト|制作会社/.test(m.rel) || /舞台|モデルは/.test(m.fact) ? 0 : 2;
 const SITE = 'https://doushimasho.github.io/mie-oinai/';
 const GC = 'https://shuminator.goatcounter.com/count';   // アクセス計測（空にすると止まる）
 // 中身が変わったときだけ番号が変わる（毎回変えると自動更新が無駄な記録を作る）
@@ -49,7 +53,7 @@ ${GC ? `<script>window.goatcounter={path:function(){return location.pathname}}</
 </head><body>
 <div class="maku"></div><header class="top"><div class="wrap"><a class="logo" href="${up || './'}">三重おいないチェッカー</a><nav><a href="${up}zukan.html">三重の人図鑑</a><a href="${up}yose.html">元ネタ</a></nav></div></header>
 ${body}
-<footer><div class="wrap"><p>「三重おいないチェッカー」は、バッテリィズ寺家様の三重愛あふれる寄席とフェスに勝手に感動して作った、<b>非公式のファンサイト</b>です。ご本人、吉本興業、三重県とは関係ありません。「おいない」は三重の言葉で「おいで」という意味です。</p>
+<footer><div class="wrap"><p>「三重おいないチェッカー」は、バッテリィズ寺家様の三重愛あふれる寄席に勝手に感動して作った、<b>非公式のファンサイト</b>です。ご本人、吉本興業、三重県とは関係ありません。「おいない」は三重の言葉で「おいで」という意味です。</p>
 <p>人物の情報は<a href="https://ja.wikipedia.org/wiki/Category:%E4%B8%89%E9%87%8D%E7%9C%8C%E5%87%BA%E8%BA%AB%E3%81%AE%E4%BA%BA%E7%89%A9">Wikipedia日本語版</a>（<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja">CC BY-SA 4.0</a>）をもとにしています。掲載をやめてほしい、情報が違うという場合は<a href="https://x.com/doushima_sho">X（@doushima_sho）</a>までお知らせください。</p>
 <p>当サイトはアフィリエイト広告を利用しています。Amazonのアソシエイトとして、当サイトは適格販売により収入を得ています。</p>
 <p>つくった人：<a href="https://www.youtube.com/@doushimasho">導師真ショウ</a>　ほかの作品：<a href="https://doushimasho.github.io/shuminator/">シュミネーター</a>・<a href="https://doushimasho.github.io/shokugyo-gacha/">職業ガチャ</a></p></div></footer>
@@ -57,59 +61,64 @@ ${body}
   fs.mkdirSync(path.includes('/') ? path.split('/')[0] : '.', { recursive: true });
   fs.writeFileSync(path, html);
 }
-const goodsHtml = keys => `<section class="ads"><div class="wrap"><h2><span class="pr">広告</span>物からゆかりを作る</h2><p class="small" style="margin:0">食べれば体の一部が三重になります。</p><ul class="goods" id="goods">${keys.map(k => { const g = GOODS[k]; return `<li>${ART.icon(k)}<h3>${e(g.n)}</h3><p class="by">${e(g.by)}</p><p>${e(g.s)}</p><div class="shops">${shopLinks(g.kw).map(s => `<a href="${e(s[1])}" target="_blank" rel="noopener sponsored nofollow">${s[0]}</a>`).join('')}</div></li>`; }).join('')}</ul><div class="trip">${TRIPS.map(t => `<a href="${e(t.href)}" target="_blank" rel="noopener sponsored nofollow" data-t="ad/asoview">${e(t.n)}<small>${e(t.s)}（アソビュー!）</small></a>`).join('')}</div></div></section>`;
-const row = (p, up) => `<li><b>${e(base(p.t))}<small>様</small></b><p>${[p.c.join('・'), p.y ? p.y + '年生まれ' : ''].filter(Boolean).join('　')}${p.d ? `<br>${e(p.d)}` : ''}</p><p class="go"><a href="${up}?q=${encodeURIComponent(p.t)}">おいない判定</a><a href="${wiki(p.t)}" target="_blank" rel="noopener">Wikipedia</a></p></li>`;
-function peopleBlock(list, up, n = 60) {
-  const a = list.slice(0, n), b = list.slice(n);
-  return `<ul class="people">${a.map(p => row(p, up)).join('')}</ul>${b.length ? `<h2>まだいます（${b.length}人）</h2><p class="rest">${b.map(p => `<a href="${wiki(p.t)}" target="_blank" rel="noopener">${e(base(p.t))}</a>`).join('')}</p>` : ''}`;
+const goodsHtml = keys => `<section class="ads"><div class="wrap"><h2><span class="pr">広告</span>三重といえば、の名物</h2><p class="small" style="margin:0">食べれば体の一部が三重になります。</p><ul class="goods" id="goods">${keys.map(k => { const g = GOODS[k]; return `<li>${ART.icon(k)}<h3>${e(g.n)}</h3><p class="by">${e(g.by)}</p><p>${e(g.s)}</p><div class="shops">${shopLinks(g.kw).map(s => `<a href="${e(s[1])}" target="_blank" rel="noopener sponsored nofollow">${s[0]}</a>`).join('')}</div></li>`; }).join('')}</ul><div class="trip">${TRIPS.map(t => `<a href="${e(t.href)}" target="_blank" rel="noopener sponsored nofollow" data-t="ad/asoview">${e(t.n)}<small>${e(t.s)}（アソビュー!）</small></a>`).join('')}</div></div></section>`;
+// 名前が主役。上位は寄席の木札、続きは大きな名前、残りも名前だけを並べる
+const nm = t => { const n = [...base(t)].length; return n > 9 ? 'xs' : n > 6 ? 's' : n > 4 ? 'm' : 'l'; };
+const meta = p => [p.d, p.c[0], p.y ? p.y + '年' : ''].filter(Boolean).slice(0, 2).join('・');
+const fuda = (p, up) => `<li><a href="${up}?q=${encodeURIComponent(p.t)}"><b class="${nm(p.t)}">${e(base(p.t))}</b><span>${e(p.d || '')}<em>${e(p.c[0] || '三重県')}</em></span></a></li>`;
+const row = (p, up) => `<li><a href="${up}?q=${encodeURIComponent(p.t)}"><b>${e(base(p.t))}</b><span>${e(meta(p))}</span></a></li>`;
+function peopleBlock(list, up) {
+  const a = list.slice(0, 12), b = list.slice(12, 72), c = list.slice(72);
+  return `<ul class="fuda">${a.map(p => fuda(p, up)).join('')}</ul>${b.length ? `<ul class="names">${b.map(p => row(p, up)).join('')}</ul>` : ''}${c.length ? `<h2>まだいらっしゃいます（${c.length}名様）</h2><ul class="rest">${c.map(p => `<li><a href="${up}?q=${encodeURIComponent(p.t)}">${e(base(p.t))}</a></li>`).join('')}</ul>` : ''}<p class="small">名前を押すと、おいない判定に進みます。くわしい経歴は判定結果の引用元（Wikipedia）からどうぞ。</p>`;
 }
+const SHELF_ICON = { geinin:'mic', idol:'star', net:'tv', music:'note', seiyu:'talk', actor:'film', talent:'star', manga:'brush', writer:'basho', ana:'mic', film:'film', rakugo:'fan', baseball:'ball', soccer:'soccer', fight:'glove', sports:'run', history:'kabuto', biz:'coin' };
+const shelfCard = (href, icon, name, count, names, sama = ' sama') => `<li><a href="${href}">${icon ? ART.icon(icon) : ''}<span class="cat">${name}<small>${count}</small></span><span class="top3${sama}">${names.map(x => `<b>${e(base(x))}</b>`).join('')}</span></a></li>`;
 const ld = (name, path, list) => ({ '@context': 'https://schema.org', '@type': 'ItemList', name, url: SITE + path, numberOfItems: list.length, itemListElement: list.slice(0, 30).map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: base(p.t), url: wiki(p.t) })) });
-const shelfRoles = up => `<ul class="shelf">${ORDER.map(k => `<li><a href="${up}zukan/${k}.html">${ROLES[k].name}<small>${byRole[k].length}人</small></a></li>`).join('')}<li><a href="${up}zukan/yukari.html">出身じゃないけど、ゆかりあり<small>${YUKARI.live.length + YUKARI.family.length}人</small></a></li><li><a href="${up}zukan/maker.html">三重生まれの会社とお菓子<small>${MAKER.length}社</small></a></li></ul>`;
-const shelfCity = up => `<ul class="shelf">${[...CITIES].sort((a, b) => byCity[b].length - byCity[a].length).map(c => `<li><a href="${up}zukan/${slugC[c]}.html">${c}<small>${byCity[c].length}人</small></a></li>`).join('')}</ul>`;
+const shelfRoles = up => `<ul class="shelf">${ORDER.map(k => shelfCard(`${up}zukan/${k}.html`, SHELF_ICON[k], ROLES[k].name, byRole[k].length + '名様', byRole[k].slice(0, 3).map(p => p.t))).join('')}${shelfCard(up + 'zukan/yukari.html', 'family', '出身じゃないけど、ゆかりあり', YUKARI.live.length + YUKARI.family.length + '名様', ['イチロー', '舘ひろし', '水谷豊'])}${shelfCard(up + 'zukan/maker.html', 'azuki', '三重のモノ図鑑（作品・会社・商品）', MONO.length + '選', ['ドラえもん', 'イオン', 'スーパーカブ'], '')}</ul>`;
+const shelfCity = up => `<ul class="shelf">${[...CITIES].sort((a, b) => byCity[b].length - byCity[a].length).map(c => shelfCard(`${up}zukan/${slugC[c]}.html`, '', c, byCity[c].length + '名様', byCity[c].slice(0, 3).map(p => p.t))).join('')}</ul>`;
 const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
-const fes = today <= '2027-01-16' ? `<p style="margin:14px 0 0">次の本番は<a href="https://mieppari.com/" target="_blank" rel="noopener">『バッテリィズ寺家の三重っぱりフェス』</a>。2027年1月16日（土）12時開場・14時開演、津市産業・スポーツセンター（日硝ハイウエーアリーナほか）です。最新の情報は公式サイトで確かめてください。</p>` : '';
 
 // ---- トップ
-const TRY = ['大谷翔平', '明石家さんま', '松本人志', '米津玄師', 'ドラえもん', '西野カナ'];
-const PREFS = require('./kojitsuke.js').PREFS;
+const TRY = ['大谷翔平', '明石家さんま', 'ドラえもん', '推しの子', 'イオン', 'スーパーカブ', '名探偵コナン', 'あずきバー'];
+
 page({ path: 'index.html', prio: 1, title: '三重おいないチェッカー｜その人、三重にゆかりありますけど？', desc: '名前を入れると、Wikipediaを読んで三重県とのゆかりを探します。出身・家族・知り合い・敗れた相手まで。無ければこじつけます。三重出身の芸人・アイドル・VTuber図鑑つき。',
   ld: { '@context': 'https://schema.org', '@type': 'WebApplication', name: '三重おいないチェッカー', url: SITE, applicationCategory: 'EntertainmentApplication', operatingSystem: 'Any', offers: { '@type': 'Offer', price: 0, priceCurrency: 'JPY' }, inLanguage: 'ja' },
-  body: `<div class="stage"><div class="wrap"><div class="copy"><div class="copy1"><h1><span>その人、</span><span>三重に</span><span>ゆかり、</span><span>ありますけど？</span></h1></div><div class="copy2"><p class="lead">名前を入れると、伊勢えびが三重とのゆかりを言い張り、松阪牛がつっこみます。出身も、相方も、好物も。必ず見つけます。</p>
-<form class="ask" id="ask" role="search"><input id="q" name="q" aria-label="調べたい人の名前" placeholder="人の名前（作品名や会社名もOK）" maxlength="60" autocomplete="off" enterkeyhint="search"><button class="btn">おいない</button></form>
+  body: `<div class="stage"><div class="wrap"><div class="copy"><div class="copy1"><h1><span>その人、</span><span>三重に</span><span>ゆかり、</span><span>ありますけど？</span></h1></div><div class="copy2"><p class="lead">名前を入れると、伊勢えびが三重とのゆかりを言い張り、松阪牛がつっこみます。出身も、相方も、好物も。無ければ正直に降参します。</p>
+<form class="ask" id="ask" role="search"><input id="q" name="q" aria-label="調べたい人・作品・会社・商品の名前" placeholder="人・作品・会社・商品" maxlength="60" autocomplete="off" enterkeyhint="search"><button class="btn">おいない</button></form>
 <p class="try">${TRY.map(t => `<button data-q="${t}">${t}</button>`).join('')}</p><p class="self" style="margin-bottom:0"><a href="#self">自分や友だちをこじつける</a></p></div></div>
 <div class="koza"><div class="mekuri" aria-hidden="true"><div class="sheet" id="sheet">おいない</div></div>${ART.boke()}${ART.tsu()}</div></div></div>
 <main><div id="result" aria-live="polite"></div>
-${goodsHtml(['azuki', 'beef', 'furusato', 'udon'])}
+${goodsHtml(['beef','ebi','udon','pearl'])}
 <section id="self"><div class="wrap"><h2>自分や友だちをこじつける</h2><p style="margin:0">Wikipediaに載っていなくても大丈夫です。わかるところだけ入れてください。入力した内容はどこにも送りません。</p>
 <form class="form" id="self-form"><label>名前（ニックネームでも）<input name="name" maxlength="24" autocomplete="off" required></label><label>ふりがな<input name="yomi" maxlength="30" autocomplete="off"></label><label>出身地<select name="pref"><option value="">えらぶ</option>${PREFS.map(p => `<option>${p}</option>`).join('')}</select></label><label>誕生日<input name="birth" type="date" min="1900-01-01"></label><label class="full">好きな食べもの・趣味・作品など<input name="like" maxlength="120" autocomplete="off" placeholder="例：ラーメン、サウナと温泉、ポケモン"></label><div class="full"><button class="btn">こじつける</button></div></form></div></section>
-<section style="padding-top:0"><div class="wrap"><h2>三重の人図鑑</h2><p style="margin:0">こじつけの必要がない人たち、${people.length.toLocaleString()}件。</p>${shelfRoles('')}<h2 style="margin-top:40px">市で探す</h2>${shelfCity('')}</div></section>
-<section style="padding-top:0"><div class="wrap"><h2>三重丸の見方</h2><p style="margin:0">真珠、しめ縄、伊勢えび。三重のものが、重なるほど本物です。</p><ul class="see"><li>${ART.maru(3)}<h3>三重丸</h3><p>出身や居住など、直接のゆかり。とっかかりは要りません。</p></li><li>${ART.maru(2)}<h3>二重丸</h3><p>家族、相方、師匠、学校、仕事などを通じたゆかり。</p></li><li>${ART.maru(1)}<h3>一重丸</h3><p>好物、名前の漢字、誕生日などからのこじつけ。事実は曲げず、解釈だけ曲げています。</p></li></ul>${fes}</div></section></main>
-<script src="art.js?${V}"></script><script src="links.js?${V}"></script><script src="people.js?${V}"></script><script src="kojitsuke.js?${V}"></script><script>window.KOJI={KEYWORDS:KEYWORDS,FOODS:FOODS,THREES:THREES,KANJI:KANJI,PREF:PREF,PREFS:PREFS,ENKO:ENKO}</script><script src="engine.js?${V}"></script><script src="app.js?${V}"></script>` });
+<section style="padding-top:0"><div class="wrap"><h2>三重の人図鑑</h2><p style="margin:0">こじつけの必要がない方々、${people.length.toLocaleString()}名様。</p>${shelfRoles('')}<h2 style="margin-top:40px">市で探す</h2>${shelfCity('')}</div></section>
+<section style="padding-top:0"><div class="wrap"><h2>三重丸の見方</h2><p style="margin:0">真珠、しめ縄、伊勢えび。三重のものが、重なるほど本物です。</p><ul class="see"><li>${ART.maru(3)}<h3>三重丸</h3><p>出身や居住など、直接のゆかり。とっかかりは要りません。</p></li><li>${ART.maru(2)}<h3>二重丸</h3><p>家族、相方、師匠、学校、仕事などを通じたゆかり。</p></li><li>${ART.maru(1)}<h3>一重丸</h3><p>好物、名前の漢字、誕生日などからのこじつけ。事実は曲げず、解釈だけ曲げています。</p></li></ul></div></section></main>
+<script src="art.js?${V}"></script><script src="links.js?${V}"></script><script src="people.js?${V}"></script><script src="kojitsuke.js?${V}"></script><script>window.KOJI={KEYWORDS:KEYWORDS,FOODS:FOODS,THREES:THREES,THINGS:THINGS,KANJI:KANJI,PREF:PREF,PREFS:PREFS,ENKO:ENKO}</script><script src="engine.js?${V}"></script><script src="app.js?${V}"></script>` });
 
 // ---- 図鑑
 page({ path: 'zukan.html', prio: .9, title: '三重県出身の有名人図鑑｜芸人・アイドル・VTuber・歌手・スポーツ選手', desc: `三重県出身の有名人${people.length.toLocaleString()}件を、芸人・アイドル・VTuber・声優・歌手・野球・サッカーなどの分野と、津市・四日市市・伊勢市など14市から探せる図鑑。`,
-  body: `<main class="page"><div class="wrap"><p class="crumb"><a href="./">トップ</a></p><h1>三重の人図鑑</h1><p class="intro">Wikipediaに記事がある三重県出身の人、${people.length.toLocaleString()}件。分野の中は、最近よく読まれている記事の順に並んでいます。</p><section><h2>分野で探す</h2>${shelfRoles('')}</section><section style="padding-top:0"><h2>市で探す</h2>${shelfCity('')}</section></div>${goodsHtml(['guide', 'pearl', 'ebi', 'tea'])}</main>` });
-const adFor = { geinin: ['beef','azuki','baby','furusato'], net: ['baby','azuki','onigiri','furusato'], manga: ['guide','baby','onigiri','tea'], writer: ['ranpo','shiosai','basho','tea'], history: ['basho','ninja','tea','guide'], fight: ['beef','ebi','udon','furusato'], biz: ['azuki','sake','pearl','banko'], sports: ['suzuka','beef','udon','guide'] };
+  body: `<main class="page"><div class="wrap"><p class="crumb"><a href="./">トップ</a></p><h1>三重の人図鑑</h1><p class="intro">Wikipediaに記事がある三重県出身の方、${people.length.toLocaleString()}名様。代表的な方のあとは、最近よく読まれている記事の順に並んでいます。</p><section><h2>分野で探す</h2>${shelfRoles('')}</section><section style="padding-top:0"><h2>市で探す</h2>${shelfCity('')}</section></div>${goodsHtml(['beef','ebi','udon','pearl'])}</main>` });
+const AD = ['beef','ebi','udon','pearl'];
 for (const k of ORDER) {
-  const L = byRole[k], nm = ROLES[k].name, path = `zukan/${k}.html`;
-  const vt = k === 'net' ? `<h2 style="margin-top:36px">三重のVTuber</h2><p style="margin:0">出身やご当地活動を自分で公表している人と、ご当地キャラクターです。</p><ul class="people">${VTUBER.map(v => `<li><b>${e(v[0])}</b><p>${e(v[1])}<br>${e(v[2])}</p><p class="go"><a href="${e(v[3])}" target="_blank" rel="noopener">${e(v[4])}</a></p></li>`).join('')}</ul><h2>三重出身のYouTuber・配信者</h2>` : '';
+  const L = byRole[k], nm = ({ baseball: '野球選手', soccer: 'サッカー選手', fight: '格闘家・力士', sports: 'アスリート' })[k] || ROLES[k].name, path = `zukan/${k}.html`;
+  const vt = k === 'net' ? `<h2 style="margin-top:36px">三重のVTuber</h2><p style="margin:0">出身やご当地活動を自分で公表している人と、ご当地キャラクターです。</p><ul class="names wide">${VTUBER.map(v => `<li><a href="${e(v[3])}" target="_blank" rel="noopener"><b>${e(v[0])}</b><span><em>${e(v[1])}</em>${e(v[2])}</span></a></li>`).join('')}</ul><h2>三重出身のYouTuber・配信者</h2>` : '';
   const n = k === 'net' ? L.length + VTUBER.length - 1 : L.length;
-  page({ path, up: '../', title: `三重県出身の${nm}一覧（${n}人）｜三重おいないチェッカー`, desc: `${INTRO[k]}出身の市とプロフィールつきの一覧。`.slice(0, 118), ld: ld(`三重県出身の${nm}`, path, L),
-    body: `<main class="page"><div class="wrap"><p class="crumb"><a href="../">トップ</a> ／ <a href="../zukan.html">三重の人図鑑</a></p><h1>三重県出身の${nm}</h1><p class="intro">${INTRO[k]}</p>${vt}${peopleBlock(k === 'net' ? L.filter(p => p.t !== 'しぐれうい') : L, '../')}</div>${goodsHtml(adFor[k] || ['azuki','beef','guide','furusato'])}<div class="wrap"><section><h2>ほかの分野</h2>${shelfRoles('../')}</section></div></main>` });
+  page({ path, up: '../', title: `三重県出身の${nm}一覧（${n}名）｜三重おいないチェッカー`, desc: `${INTRO[k]}出身の市とプロフィールつきの一覧。`.slice(0, 118), ld: ld(`三重県出身の${nm}`, path, L),
+    body: `<main class="page"><div class="wrap"><p class="crumb"><a href="../">トップ</a> ／ <a href="../zukan.html">三重の人図鑑</a></p><h1>三重県出身の${nm}</h1><p class="intro">${INTRO[k]}</p>${vt}${peopleBlock(k === 'net' ? L.filter(p => p.t !== 'しぐれうい') : L, '../')}</div>${goodsHtml(AD)}<div class="wrap"><section><h2>ほかの分野</h2>${shelfRoles('../')}</section></div></main>` });
 }
-const cityAd = { '津市':['azuki','baby','furusato','beef'],'伊勢市':['udon','onigiri','ebi','guide'],'松阪市':['beef','furusato','tea','guide'],'四日市市':['banko','sake','tea','furusato'],'桑名市':['shigure','guide','furusato','azuki'],'鈴鹿市':['suzuka','tea','beef','furusato'],'伊賀市':['ninja','basho','beef','guide'],'名張市':['ranpo','beef','ninja','guide'],'鳥羽市':['pearl','ebi','shiosai','guide'],'志摩市':['pearl','ebi','guide','udon'] };
+const cityAd = { '四日市市':['banko','beef','ebi','udon'],'桑名市':['shigure','beef','ebi','udon'],'鳥羽市':['pearl','ebi','beef','udon'],'志摩市':['pearl','ebi','beef','udon'],'伊勢市':['udon','ebi','beef','pearl'] };
 for (const c of CITIES) {
   const L = byCity[c], path = `zukan/${slugC[c]}.html`;
   page({ path, up: '../', title: `${c}出身の有名人一覧（${L.length}人）｜三重おいないチェッカー`, desc: `三重県${c}出身の有名人${L.length}人。${L.slice(0, 6).map(p => base(p.t)).join('、')}など。`, ld: ld(`${c}出身の有名人`, path, L),
-    body: `<main class="page"><div class="wrap"><p class="crumb"><a href="../">トップ</a> ／ <a href="../zukan.html">三重の人図鑑</a></p><h1>${c}出身の有名人</h1><p class="intro">${L.slice(0, 4).map(p => e(base(p.t))).join('様、')}様など、三重県${c}出身の${L.length}人です。</p>${peopleBlock(L, '../')}</div>${goodsHtml(cityAd[c] || ['ebi','guide','furusato','azuki'])}<div class="wrap"><section><h2>ほかの市</h2>${shelfCity('../')}</section></div></main>` });
+    body: `<main class="page"><div class="wrap"><p class="crumb"><a href="../">トップ</a> ／ <a href="../zukan.html">三重の人図鑑</a></p><h1>${c}出身の有名人</h1><p class="intro">${L.slice(0, 4).map(p => e(base(p.t))).join('様、')}様など、三重県${c}出身の${L.length}人です。</p>${peopleBlock(L, '../')}</div>${goodsHtml(cityAd[c] || AD)}<div class="wrap"><section><h2>ほかの市</h2>${shelfCity('../')}</section></div></main>` });
 }
-const yk = l => `<ul class="people">${l.map(x => `<li><b>${e(base(x[0]))}<small>様</small></b><p>${e(x[1])}</p><p class="go"><a href="../?q=${encodeURIComponent(x[0])}">おいない判定</a><a href="${wiki(x[0])}" target="_blank" rel="noopener">Wikipedia</a></p></li>`).join('')}</ul>`;
-page({ path: 'zukan/yukari.html', up: '../', title: '実は三重にゆかりのある有名人｜松本人志・イチロー・舘ひろしほか', desc: '三重出身ではないけれど、家族が三重、三重の学校を卒業など、実は三重にゆかりのある有名人のまとめ。',
-  body: `<main class="page"><div class="wrap"><p class="crumb"><a href="../">トップ</a> ／ <a href="../zukan.html">三重の人図鑑</a></p><h1>出身じゃないけど、三重にゆかりあり</h1><p class="intro">ダウンタウンは二人とも三重にゆかりがあります。松本様はお母さんが津市出身、浜田様は伊賀の高校を卒業。ここまで来ると、こじつけではありません。</p><h2 style="margin-top:34px">家族が三重</h2>${yk(YUKARI.family)}<h2>三重に住んだ・通った</h2>${yk(YUKARI.live)}<p class="small">出典：Wikipedia「<a href="${wiki('三重県出身の人物一覧')}">三重県出身の人物一覧</a>」（居住歴のある人物・親族が三重県出身の人物）</p></div>${goodsHtml(['furusato','beef','guide','azuki'])}</main>` });
-page({ path: 'zukan/maker.html', up: '../', title: '三重県の会社・メーカーとお菓子まとめ｜あずきバー・ベビースター・おにぎりせんべい', desc: 'あずきバーの井村屋、ベビースターラーメンのおやつカンパニー、おにぎりせんべいのマスヤなど、実は三重県生まれの会社と商品のまとめ。',
-  body: `<main class="page"><div class="wrap"><p class="crumb"><a href="../">トップ</a> ／ <a href="../zukan.html">三重の人図鑑</a></p><h1>三重生まれの会社とお菓子</h1><p class="intro">好きなお菓子が三重の会社のものなら、もうゆかりは成立しています。たぶん、すでに食べています。</p><div style="margin:26px 0 44px"><table><tr><th>会社・産地</th><th>場所</th><th>代表選手</th></tr>${MAKER.map(m => `<tr><td><b>${e(m[0])}</b></td><td>${e(m[1])}</td><td>${e(m[2])}</td></tr>`).join('')}</table></div></div>${goodsHtml(['azuki','baby','onigiri','shigure','sake','banko','pearl','udon'])}</main>` });
+const yk = l => `<ul class="names wide">${l.map(x => `<li><a href="../?q=${encodeURIComponent(x[0])}"><b>${e(base(x[0]))}</b><span>${e(x[1])}</span></a></li>`).join('')}</ul>`;
+page({ path: 'zukan/yukari.html', up: '../', title: '実は三重にゆかりのある有名人｜イチロー・舘ひろし・水谷豊ほか', desc: '三重出身ではないけれど、家族が三重、三重の学校を卒業など、実は三重にゆかりのある有名人のまとめ。',
+  body: `<main class="page"><div class="wrap"><p class="crumb"><a href="../">トップ</a> ／ <a href="../zukan.html">三重の人図鑑</a></p><h1>出身じゃないけど、三重にゆかりあり</h1><p class="intro">イチロー様はお母様の実家が川越町、舘ひろし様はお母様が四日市市出身、水谷豊様はおじい様が三重県出身。ここまで来ると、こじつけではありません。</p><h2 style="margin-top:34px">家族が三重</h2>${yk(YUKARI.family)}<h2>三重に住んだ・通った</h2>${yk(YUKARI.live)}<p class="small">出典：Wikipedia「<a href="${wiki('三重県出身の人物一覧')}">三重県出身の人物一覧</a>」（居住歴のある人物・親族が三重県出身の人物）</p></div>${goodsHtml(['beef','ebi','udon','pearl'])}</main>` });
+page({ path: 'zukan/maker.html', up: '../', title: `三重のモノ図鑑｜実は三重にゆかりのある作品・会社・商品${MONO.length}選`, desc: 'ドラえもんの声、イオンのルーツ、スーパーカブの工場、名探偵コナンの名字の元ネタ。実は三重にゆかりのある作品・会社・商品をまとめました。',
+  body: `<main class="page"><div class="wrap"><p class="crumb"><a href="../">トップ</a> ／ <a href="../zukan.html">三重の人図鑑</a></p><h1>三重のモノ図鑑</h1><p class="intro">作品も、会社も、商品も。「声優が」「作者が」「創業者が」とたどっていくと、三重に着くもの${MONO.length}選です。</p>${['作品・キャラクター', '会社・学校', '商品・名物・場所'].map((t, i) => `<h2 style="margin-top:34px">${t}</h2><ul class="mono">${MONO.filter(m => monoShelf(m) === i).map(m => `<li><a href="../?q=${encodeURIComponent(m.q)}">${ART.icon(m.icon)}<div><b>${e(m.n)}</b><p>${m.who ? `<em>${e(m.rel)}</em>${e(base(m.who))}様が、` : ''}${e(m.fact)}</p></div></a></li>`).join('')}</ul>`).join('')}</div>${goodsHtml(['beef','ebi','udon','pearl'])}</main>` });
 page({ path: 'yose.html', title: '元ネタ解説：バッテリィズ寺家の「三重っぱり寄席」とは｜三重おいないチェッカー', desc: '三重にゆかりのある芸人を集めたはずが、妻が三重、元カノが三重、本人が見栄っ張り。バッテリィズ寺家様の三重っぱり寄席と、このサイトの元ネタを紹介します。',
-  body: `<main class="page"><div class="wrap"><p class="crumb"><a href="./">トップ</a></p><h1>元ネタは「三重っぱり寄席」</h1><p class="intro">津市出身のバッテリィズ寺家様は、2025年7月に「三重おいないナビゲーター」に就任。翌月、地元の津で「三重にゆかりのある芸人」を集めた寄席を開きました。ただ、紹介が進むにつれて、ゆかりがだんだん怪しくなっていきます。</p><div style="margin:26px 0 12px"><table><tr><th>出演者</th><th>三重とのゆかり</th><th>強さ</th></tr>${YOSE.map(y => `<tr><td><b>${e(y[0])}</b></td><td>${e(y[1])}</td><td>${e(y[2])}</td></tr>`).join('')}</table></div><p class="small">2025年8月11日の公演より。出典：<a href="https://magazine.fany.lol/242506/" target="_blank" rel="noopener">FANYマガジン</a></p><p>この「誰でも何かしら三重にゆかりがある」を、誰の名前でもできるようにしたのが、このサイトです。</p>${fes}<p style="margin:26px 0 44px"><a class="btn" href="./">だれかを判定する</a></p></div>${goodsHtml(['beef','azuki','guide','furusato'])}</main>` });
+  body: `<main class="page"><div class="wrap"><p class="crumb"><a href="./">トップ</a></p><h1>元ネタは「三重っぱり寄席」</h1><p class="intro">津市出身のバッテリィズ寺家様は、2025年7月に「三重おいないナビゲーター」に就任。翌月、地元の津で「三重にゆかりのある芸人」を集めた寄席を開きました。ただ、紹介が進むにつれて、ゆかりがだんだん怪しくなっていきます。</p><div style="margin:26px 0 12px"><table><tr><th>出演者</th><th>三重とのゆかり</th><th>強さ</th></tr>${YOSE.map(y => `<tr><td><b>${e(y[0])}</b></td><td>${e(y[1])}</td><td>${e(y[2])}</td></tr>`).join('')}</table></div><p class="small">2025年8月11日の公演より。出典：<a href="https://magazine.fany.lol/242506/" target="_blank" rel="noopener">FANYマガジン</a></p><p>この「誰でも何かしら三重にゆかりがある」を、誰の名前でもできるようにしたのが、このサイトです。</p><p style="margin:26px 0 44px"><a class="btn" href="./">だれかを判定する</a></p></div>${goodsHtml(['beef','ebi','udon','pearl'])}</main>` });
 
 // ---- 判定エンジン用の軽いデータ（よく読まれている人だけ）
 fs.writeFileSync('people.js', 'window.MIE_PEOPLE=' + JSON.stringify(people.filter(p => p.v >= 150 || LABEL[p.t] || p.t === '大谷みつほ').map(p => ({ t: p.t, y: p.y || undefined, c: p.c[0] }))) + ';\n');
